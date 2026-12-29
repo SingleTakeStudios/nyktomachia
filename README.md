@@ -66,7 +66,7 @@ Gamepads work too.
 - **A big mothership over every city**, in four parts: break the shield from the jet, destroy the backup generators inside on foot, fight your way out, then destroy the core. Progress is saved at each part.
 - **Small motherships.** Four more hang over each city. The big one shields them; once it has fallen you can hunt them with the jet, and they shoot back. One of them holds the gate to the next city shut.
 - **One journey, by air.** Every region is closed off by a wall of plasma, held up by motherships. Bring down the second mothership of the island and the way to Athens opens; free Athens, shoot down the small ship in the north, and the way to Thessaloniki opens. Fly through a golden gate to travel, in both directions, with your money and gear. The gate to Xanthi is not open yet. The plan for the whole game is in [docs/ROADMAP.md](docs/ROADMAP.md).
-- **Hyper speed.** Hold Ctrl (or V) in the jet: past Mach 2 over a city, Mach 6 over the island. It pulls up over hills and roofs by itself.
+- **Hyper speed.** Hold Ctrl (or V) in the jet: past Mach 2 over a city, Mach 6 over the island. It pulls up over hills and roofs by itself. The jet climbs to 5 km.
 - **Nineteen cutscenes**, from an opening that dives from orbit to the island, to the briefing by the UN. Press E to skip any of them.
 - **An island that fights back.** After the attack every islander is armed, aliens hunt them too, and owners hand over their cars. Before the attack, cars cannot be borrowed.
 - **Allies.** Soldiers or islanders join you wherever something has to be defended or destroyed.

@@ -4,7 +4,7 @@ import { wrapAngle, clamp } from '../core/math.ts';
 import type { Game } from '../game.ts';
 import { t } from '../i18n/i18n.ts';
 import type { Vehicle } from '../entities/vehicles.ts';
-import { FLIGHT, MACH } from '../entities/flight.ts';
+import { FLIGHT, MACH, TOP } from '../entities/flight.ts';
 import { RUNWAY, runwayDistance } from '../world/layout.ts';
 import { SHIP, hullBelow, hullTop, type Hull } from '../world/mothership.ts';
 import type { LineId } from '../story/missions.ts';
@@ -100,13 +100,14 @@ export class AirWar {
     j.input = { throttle, steer: i.steer, handbrake: false, nitro, hyper, look: { yaw: g.cam.yaw, pitch: g.cam.pitch } };
     const mach = Math.floor(j.flight.speed / MACH); if (hyper && mach > this.mach) this.boom(j, mach); this.mach = mach;
     if (i.pressed('use')) { if (gear && j.flight.speed < 14) { g.audio.play('door'); g.player.leaveSeat(); g.partner.leaveSeat(); return; } if (this.active || (g.missions.scripted && (!CITY || g.missions.setPiece))) g.hud.toast(t('Not now. We have a delivery to make.'), 'bad'); else if (!gear) { this.eject(j); return; } }
+    if (s.y < TOP - 1500) this.topped = false; else if (s.y > TOP - 60 && !this.topped) { this.topped = true; g.hud.toast(t('This is as high as the jet can fly.')); }
     if (gear && j.flight.speed < 2 && throttle <= 0) g.prompt = t('[W] take off   [E] get out');
     JET_WEAPONS.forEach((w, k) => { if (i.pressed(`w${k + 1}` as 'w1')) this.select(w); }); const step = i.pressed('next') ? 1 : i.pressed('prev') ? 2 : 0; if (step) this.select(JET_WEAPONS[(JET_WEAPONS.indexOf(this.weapon) + step) % 3]!);
     this.aim(dt, j); this.gun -= dt; if (!i.fire) this.gun = Math.min(this.gun, 0); this.lasing = i.fire && this.weapon === 'Laser' && !this.hot && this.charge > 0;
     if (i.fire && this.gun <= 0) { if (this.weapon === 'Cannon') { this.gun = GUN.every; this.cannon(j); } else if (this.weapon === 'Rockets' && !gear) { this.gun = 0.42; this.fire(j); } else if (this.weapon === 'Laser' && this.hot) { this.gun = 0.5; g.audio.play('ui_move', { gap: 0.4 }); } }
     if ((i.pressed('grenade') || i.pressed('jump')) && !gear) this.fire(j); if (this.missiles < MISSILE.rack && (this.rack -= dt) <= 0) { this.rack = MISSILE.reload; this.missiles++; }
   }
-  private mach = 0;
+  private mach = 0; private topped = false;
   /** Another multiple of the speed of sound: a ring of vapour and a bang. */
   private boom(j: Vehicle, mach: number) {
     const g = this.game, p = new THREE.Vector3(), d = new THREE.Vector3(); for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; j.root.localToWorld(p.set(Math.cos(a) * 4, Math.sin(a) * 4, 14)); d.set(Math.cos(a) * 55, Math.sin(a) * 55, 0).applyQuaternion(j.root.quaternion); d.x += j.s.vx; d.y += j.s.vy; d.z += j.s.vz; g.fx.emit(p, d, { life: 0.5, s0: 2, s1: 9, color: mach > 2 ? 0x9fc4ff : 0xe6f0ff, power: 0.9 }); }

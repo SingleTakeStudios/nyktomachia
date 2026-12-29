@@ -1,4 +1,4 @@
-import { JET, newFlight, stepFlight, type FlightInput } from '../../src/entities/flight.ts';
+import { FLIGHT, JET, TOP, newFlight, stepFlight, type FlightInput } from '../../src/entities/flight.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -121,4 +121,12 @@ test('saves from when every region had its own are joined, once', () => {
   const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }, sv = (mission: number, more = {}) => JSON.stringify({ v: 2, hero: 'danae', mission, x: 1, z: 2, hour: 9, cash: 5, health: 80, armor: 0, ammo: {}, weapons: ['pistol'], grenades: 0, upgrades: {}, visited: [], stats: {}, savedAt: 0, ...more });
   m.set('nyktomachia.save', sv(5, { cash: 700, upgrades: { a: 2 } })); joinSaves(store); assert.equal(m.get('nyktomachia.save'), sv(5, { cash: 700, upgrades: { a: 2 } }));
   m.set('nyktomachia.save.athens', sv(3, { at: { step: 2, x: 0, z: 0, yaw: 0, flags: [] } })); joinSaves(store); const s = parseSave(m.get('nyktomachia.save')!)!; assert.deepEqual([m.size, s.mission, s.region, s.cash, s.upgrades.a, s.at?.step, s.xp], [1, 17, 'athens', 700, 2, 2, expectedXp(17)]);
+});
+
+test('the jet climbs to its top height, stays level there, and pulls out of the dive back', () => {
+  for (const hyper of [false, true]) {
+    const s = { ...newVehicleState(0, 900, 0, 0), grounded: false, air: 9 }, f = newFlight(300), fly = (pitch: number, secs: number, low = false) => { let lowest = 1e9, highest = 0; for (let i = 0; i < secs * 50; i++) { const r = stepFlight(s, f, { yaw: 0.5, pitch, throttle: 0, steer: 0, boost: true, hyper, low }, 0.02, () => 250); assert.equal(r.crash, 0); lowest = Math.min(lowest, s.y); highest = Math.max(highest, s.y); s.x = s.z = 0; } return [lowest, highest] as const; };
+    const up = fly(1.2, 40); assert.ok(up[1] > TOP - 100 && up[1] <= TOP, `${up[1]}`); assert.ok(fly(1.2, 20)[0] > TOP - 100); const down = fly(-1.2, 40); assert.ok(down[0] > 260 && s.y < 1500, `${down[0]} ${s.y}`);
+    s.y = 1500; assert.ok(fly(1.2, 30, true)[1] < TOP - 300); assert.ok(s.y < FLIGHT.ceiling + 600);
+  }
 });

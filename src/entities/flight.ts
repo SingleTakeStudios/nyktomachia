@@ -4,11 +4,13 @@ import type { VehicleSpec, VehicleState } from './vehiclePhysics.ts';
 
 /** The fighter shares the vehicle interface (seats, damage, HUD) but flies with `stepFlight` instead of driving. */
 export const JET: VehicleSpec = { id: 'jet', name: 'Ikaros Fighter', model: 'jet', scale: 1, bike: false, length: 16, width: 10.4, height: 2.3, wheelbase: 6.2, wheelRadius: 0.33, seatY: 0.75, seatX: 0, seatZ: 3, power: 27, top: 285, grip: 10, health: 900, mass: 8, air: true };
-/** `edge` lies behind the plasma wall, for the time before there is one. Speeds in m/s, heights in metres above the sea. Over the cities the jet is for sightseeing: slow enough to find a street. */
+/** `ceiling` is only for battles. `edge` lies behind the plasma wall, for the time before there is one. Speeds in m/s, heights in metres above the sea. Over the cities the jet is for sightseeing: slow enough to find a street. */
 export const FLIGHT = CITY ? { idle: 48, cruise: 95, fast: 170, boost: 300, hyper: 850, liftOff: 45, ceiling: 2000, edge: 3700 } : { idle: 95, cruise: 175, fast: 285, boost: 430, hyper: 2050, liftOff: 62, ceiling: 2400, edge: 11200 };
 /** Where the pilot is looking, in world angles, and the levers. */
-export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean; /** The second nitro: many times the speed of sound. */ hyper?: boolean }
+export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean; /** The second nitro: many times the speed of sound. */ hyper?: boolean; /** In battle: stay where the enemy is. */ low?: boolean }
 export interface FlightState { speed: number; turn: number; lift: number; /** 0 to 1, for the exhaust flame and the engine sound. */ thrust: number }
+/** Nobody flies higher than this, in metres above the sea. */
+export const TOP = 5000;
 /** The speed of sound, in m/s. */
 export const MACH = 340;
 export const newFlight = (speed = 0): FlightState => ({ speed, turn: 0, lift: 0, thrust: 0 });
@@ -31,7 +33,7 @@ export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput |
   if (input) {
     let aimYaw = input.yaw, aimPitch = clamp(input.pitch, -1.2, 1.2);
     if (Math.hypot(s.x, s.z) > FLIGHT.edge) aimYaw = Math.atan2(-s.x, -s.z); // nothing out there: come round for home
-    if (s.y > FLIGHT.ceiling) aimPitch = Math.min(aimPitch, -0.15);
+    if (input.low) { if (s.y > FLIGHT.ceiling) aimPitch = Math.min(aimPitch, -0.15); } else aimPitch = Math.min(aimPitch, Math.atan2(TOP - s.y, f.speed * 1.2)); // levels off at the top, and never noses down
     if (fast) { // far too fast to look out for hills: stays high, and only dives as steeply as it can pull out of
       let top = Math.max(ground(s.x, s.z), 0); for (let d = 80; d < f.speed * 2.6; d += 80) { const x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d; top = Math.max(top, ground(x, z), roof ? roof(x, z, 9) : 0); }
       aimPitch = Math.max(aimPitch, Math.min(1.1, Math.atan2(top + 90 - s.y, f.speed * 1.5)));
@@ -47,7 +49,7 @@ export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput |
     f.turn = damp(f.turn, clamp(wrapAngle(aimYaw - s.yaw) * 2.4, -1.15, 1.15) * speedK, 5, dt); f.lift = damp(f.lift, clamp((aimPitch - climb) * 2.6, -1, 1.1) * speedK, 5.5, dt);
     s.pitch = clamp(s.pitch - f.lift * dt, -1.3, 1.3); s.yaw = wrapAngle(s.yaw + f.turn * dt); s.roll = damp(s.roll, clamp(-f.turn * 1.35, -1.35, 1.35), 5, dt);
   } else { f.speed = damp(f.speed, 130, 0.3, dt); s.pitch = Math.min(1.2, s.pitch + 0.45 * dt); s.roll += 1.6 * dt; }
-  const c = Math.cos(s.pitch); s.vx = Math.sin(s.yaw) * c * f.speed; s.vz = Math.cos(s.yaw) * c * f.speed; s.vy = -Math.sin(s.pitch) * f.speed; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+  const c = Math.cos(s.pitch); s.vx = Math.sin(s.yaw) * c * f.speed; s.vz = Math.cos(s.yaw) * c * f.speed; s.vy = -Math.sin(s.pitch) * f.speed; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.y = Math.min(s.y, TOP);
   const floor = Math.max(ground(s.x, s.z), 0), sea = ground(s.x, s.z) < 0; if (s.y > floor) return out;
   const into = (floor - here) / Math.max(dt, 1e-4) - s.vy; s.y = floor; s.air = 0; // how fast the ground and the jet came together
   if (input && !sea && into < 16 && f.speed < 150) { s.grounded = true; f.lift = 0; s.roll = 0; out.landed = true; return out; }

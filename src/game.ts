@@ -146,7 +146,7 @@ export class Game {
     if (this.cinematic) { if (this.input.pressed('use') || this.input.pressed('jump')) this.scenes.skip(); }
     this.arsenal.update(dt); this.human.update(dt); this.vehicles.update(dt); this.player.step(this.overdrive > 0 ? dt * 1.55 : dt, this.human.intent); this.brain.update(dt);
     this.pedestrians.update(dt); this.squad.update(dt); this.customers.update(dt); this.career.update(dt); this.aliens.update(dt); separate(this); this.combat.update(dt); this.air.update(dt); this.borders.update(dt); if (this.missions.hold && !this.player.vehicle?.spec.air && this.player.grounded && !this.player.canopy && !this.partner.canopy) this.missions.release(); this.pickups.update(dt); if (!this.cinematic) this.cam.update(real); this.scenes.update(real); if (!this.failing) this.missions.update(dt); this.voice.update(real); this.fx.update(dt, this.renderer.gl.domElement.height);
-    if (!this.cinematic) this.scenes.haze(clamp(1 - (this.camera.position.y - 120) / 1100, 0.4, 1)); // clearer from high up
+    if (!this.cinematic) this.scenes.haze(clamp(1 - (this.camera.position.y - 120) / 1100, 0.4, 1) * Math.min(1, 2500 / Math.max(this.camera.position.y, 1))); // clearer from high up
     this.camera.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); const eye = this.scenes.inSpace ? this.player.pos : this.camera.position; this.world.update(dt, eye, this.cinematic ? eye : this.player.pos); this.war.update(dt, eye); this.deck.update(dt); this.encounters.update(dt);
     if (this.player.down && !this.failing && (this.partner.down || this.player.downTime > 16)) this.failed('down'); this.feedback(real);
   }
