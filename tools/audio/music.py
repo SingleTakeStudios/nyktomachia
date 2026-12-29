@@ -39,6 +39,39 @@ def guitar(n, d=.5):
     for i in range(0, N, L): k = min(L, N - i); o[i:i + k] = b[:k]; b = .497 * (b + np.roll(b, 1))
     return o * env(N, .002, .1, 1, .05) * .42
 
+# ---- orchestra ----
+def drift(n, d, depth=.0045, rate=5.2, late=.35): t = _t(d); r = rate * rng.uniform(.92, 1.08); return 2 * np.pi * np.cumsum(hz(n) * (1 + depth * np.sin(2 * np.pi * r * t + rng.random() * 6) * np.clip((t - late) * 2.5, 0, 1))) / SR
+def harmonics(p, amps): return sum(a * np.sin(p * (k + 1)) for k, a in enumerate(amps) if a)
+def strings(n, d, br=2600, attack=.28, g=1.):  # nine players, spread over the stage
+    x = np.zeros((int(d * SR), 2)); N = len(x)
+    for i in range(9):
+        p = drift(n + rng.normal(0, .045), d, .005, 5.4); w = 2 * ((p / (2 * np.pi) + rng.random()) % 1) - 1; pan = (i - 4) / 6; x[:, 0] += w * (1 - pan) / 2; x[:, 1] += w * (1 + pan) / 2
+    x = filt(filt(x, br), max(60, hz(n) * .7), "high", 1); return x * (env(N, attack, .3, .85, min(.7, d * .35)) * (1 + .08 * np.sin(2 * np.pi * .3 * _t(d))))[:, None] * .085 * g
+def cello(n, d, g=1.):  # one player, close
+    p = drift(n, d, .0055, 5.1, .25); f = hz(n); x = harmonics(p, [1 / (k + 1) * (1.5 if 380 < f * (k + 1) < 900 else .5 if f * (k + 1) > 2600 else 1) for k in range(16)]); return (x + filt(noise(d), [1800, 4200], "band") * .02) * env(len(p), .11, .2, .86, min(.4, d * .3)) * .3 * g
+def piano(n, d=3., v=1.):
+    t = _t(d); f = hz(n); x = np.zeros(len(t))
+    for k in range(1, 13):
+        fk = f * k * np.sqrt(1 + .00035 * k * k)
+        if fk > 9000: break
+        x += np.sin(2 * np.pi * fk * t + rng.random() * 6) * np.exp(-t * (.75 + .42 * k * (f / 260) ** .5)) * v ** (k * .35) / k ** 1.25
+    return (x + filt(noise(d), 900) * np.exp(-t * 60) * .25) * env(len(t), .003, .05, 1, .15) * .3 * v
+def choir(n, d, g=1.):  # "ah", eight voices
+    x = np.zeros((int(d * SR), 2))
+    for i in range(8):
+        p = drift(n + rng.normal(0, .07), d, .007, 5.6, .2); w = harmonics(p, [1 / (k + 1) ** 1.1 for k in range(18)]); x[:, i % 2] += w
+    x = filt(x, [560, 900], "band", 1) * 1.3 + filt(x, [980, 1350], "band", 1) * .8 + filt(x, [2500, 3100], "band", 1) * .35 + filt(x, 350) * .3; return x * env(len(x), .3, .3, .9, min(.8, d * .35))[:, None] * .1 * g
+def brass(n, d, g=1.):  # opens as it is blown
+    p = drift(n, d, .003, 4.8, .3); t = _t(d); b = np.minimum(1, t / .07) * (.55 + .45 * np.exp(-t * 2.2)); x = sum(np.sin(p * (k + 1) + rng.random()) / (k + 1) ** .8 * b ** (1 + k * .32) for k in range(14)); return np.tanh(x * .5) * env(len(p), .03, .15, .85, .12) * .36 * g
+def taiko(v=1.): t = _t(1.1); return np.tanh((sweep(118, 47, 1.1, 20) * np.exp(-t * 5.2) * 1.5 + filt(noise(1.1), 520) * np.exp(-t * 17) * 2.2 + filt(noise(1.1), [1500, 3500], "band") * np.exp(-t * 85) * .5) * v)
+def stick(): t = _t(.09); return (np.sin(2 * np.pi * 1180 * t) + .6 * np.sin(2 * np.pi * 1730 * t)) * np.exp(-t * 75) * .4 + filt(noise(.09), 3500, "high") * np.exp(-t * 95) * .4
+def crash_cymbal(): t = _t(2.6); return filt(noise(2.6), 3800, "high") * np.exp(-t * 1.9) * np.minimum(1, t * 90) * .34
+def riser(d): t = _t(d) / d; return (filt(noise(d), [500, 5200], "band") * t ** 2.6 * .5 + sweep(90, 620, d, -.9) * t ** 3 * .16)
+def darbuka(deep):
+    t = _t(.4); return (np.sin(2 * np.pi * (92 * t + 3.2 * (1 - np.exp(-t * 26)))) * np.exp(-t * 11) * .95 if deep else filt(noise(.4), [1700, 6200], "band") * np.exp(-t * 34) * .75 + np.sin(2 * np.pi * 395 * t) * np.exp(-t * 38) * .28)
+def bouzouki(n, d=.6, v=1.): a = guitar(n, d); b = guitar(n + .07, d); o = guitar(n + 12, d) * .35 if n < 62 else 0; x = a + np.roll(b, 190) * .8 + o; return (filt(x, 850, "high", 1) * .75 + x * .35) * v
+def tremolo(n, d, v=1.): return mix([(k * .083 + rng.normal(0, .004) * (k > 0), bouzouki(n, .3, v * rng.uniform(.6, .85))) for k in range(max(1, int(d / .083)))], d + .25)
+
 class Song:
     def __init__(s, bpm, bars): s.b = 60 / bpm; s.n = int(bars * 4 * s.b * SR); s.dry = np.zeros((s.n, 2)); s.wet = np.zeros((s.n, 2)); s.duck = np.ones(s.n)
     def add(s, beat, x, g=1, pan=0, wet=.15):
@@ -46,9 +79,11 @@ class Song:
         i = np.arange(int(beat * s.b * SR), int(beat * s.b * SR) + len(x)) % s.n  # wraps: seamless loop
         s.dry[i] += x * g; s.wet[i] += x * g * wet
     def pump(s, beat, amt=.55): k = int(.26 * SR); i = (int(beat * s.b * SR) + np.arange(k)) % s.n; s.duck[i] = np.minimum(s.duck[i], np.linspace(1 - amt, 1, k))
-    def render(s, name, gain=.9, room=1.8):
+    def render(s, name, gain=.9, room=1.8, level=None):  # `level`: loudness as RMS; the peaks are then rounded off, not the whole mix
         ir = rng.standard_normal((int(room * SR), 2)) * np.exp(-np.arange(int(room * SR)) / SR * 3.4 / room * 1.6)[:, None]; ir = filt(ir, 4200) / 26
         w = np.stack([fftconvolve(np.concatenate([s.wet[:, c]] * 2), ir[:, c])[s.n:2 * s.n] for c in (0, 1)], 1)
+        if level:
+            x = s.dry + w; x = filt(np.concatenate([x[-SR:], x]), 34, "high")[SR:]; x *= level / np.sqrt((x ** 2).mean()); over = np.abs(x) > .6; x[over] = (np.sign(x) * (.6 + .36 * np.tanh((np.abs(x) - .6) / .36)))[over]; save("music", name, x, "128k"); return
         x = np.tanh((s.dry + w) * 1.15); save("music", name, x / np.abs(x).max() * gain, "112k")
 
 def save(kind, name, x, br="96k"):
@@ -124,6 +159,78 @@ def finale():  # major-key return of the menu theme
         for b, n, d in ((0, 69, 1.5), (1.5, 73, .5), (2, 74, 2), (4, 78, 1.5), (5.5, 76, .5), (6, 74, 2), (8, 71, 1), (9, 74, 1), (10, 79, 2), (12, 78, 1), (13, 76, 1), (14, 73, 2)): s.add(rep + b, lead(n + (12 if rep == 48 else 0), d * s.b), 1, wet=.7)
     s.render("finale")
 
+# ---- the war, the losses, and Athens ----
+HIJAZ = (0, 1, 4, 5, 7, 8, 10)  # the mode of half the songs of the Aegean
+def scale(root, k): return root + HIJAZ[k % 7] + 12 * (k // 7)
+def battle():  # full orchestra against the machines, D Hijaz
+    s = Song(152, 32); roots = [38, 38, 39, 38, 38, 43, 39, 38]; cell = [0, 0, 4, 0, 5, 4, 1, 0, 0, 4, 0, 7, 5, 4, 1, 1]
+    for i in range(32):
+        b, r, part = i * 4, roots[i % 8], i // 8
+        for k in range(16):  # low strings, sixteenths
+            s.add(b + k * .25, strings(scale(r, cell[(k + (i % 2) * 3) % 16]) + (12 if part == 2 and k % 4 == 2 else 0), .16, 1900 + part * 350, .012) * 2.3, 1, 0, .2)
+        for k, v in ((0, 1.1), (1.5, .75), (2.5, .9), (3, .6), (3.5, .7)): s.add(b + k, taiko(v), .8, -.15 if k % 1 else .1, .35)
+        if part: [s.add(b + k * .5, stick(), .5, .4 * (-1) ** k, .3) for k in range(8)]
+        if part in (1, 3): [s.add(b + k, kick(), .75, 0, .02) for k in range(4)]; [s.add(b + k, snare(), .7, 0, .35) for k in (1, 3)]
+        if i % 8 == 0: s.add(b, crash_cymbal(), .8, 0, .4)
+        if i % 8 == 7: [s.add(b + 2 + k * .25, tom(52 - k * 2), .75, k * .12 - .4, .3) for k in range(8)]; s.add(b, riser(4 * s.b), .7, 0, .2)
+        if part != 2: [s.add(b + k, brass(r + o, .3), .75, .25, .4) for k in (0, 1.5) for o in (0, 7, 12)]
+        s.add(b, strings(r + 24, 4.1 * s.b, 2200, .1), .9, 0, .5)
+    tune = [(0, 62, 1.5), (1.5, 63, .5), (2, 66, 2), (4, 67, 1), (5, 66, .5), (5.5, 63, .5), (6, 62, 2), (8, 69, 1.5), (9.5, 70, .5), (10, 69, 1), (11, 67, 1), (12, 66, 1), (13, 63, 1), (14, 62, 2)]
+    for rep in (32, 48, 96, 112): [s.add(rep + b, brass(n, d * s.b * .95) + brass(n - 12, d * s.b * .95) * .7, 1.05, -.2, .5) for b, n, d in tune]
+    for rep in (64, 80): [s.add(rep + b, choir(n, d * s.b * 1.05) + choir(n - 5 if n > 66 else n - 12, d * s.b * 1.05) * .6, 2.1, 0, .8) for b, n, d in tune]  # the drums stay, the voices take over
+    for rep in (96, 112): [s.add(rep + b, strings(n + 12, d * s.b, 5200, .05), 1.6, .2, .5) for b, n, d in tune]
+    s.render("battle", room=1.7, level=.2)
+def titan():  # something too big to fight, C minor, slow
+    s = Song(84, 16)
+    for i in range(16):
+        b, r = i * 4, (36, 36, 32, 31)[i % 4]
+        for k, v in ((0, 1.35), (.5, .7), (2, 1.2), (3.25, .6), (3.5, .8), (3.75, .95)): s.add(b + k, taiko(v), 1, 0, .5)
+        s.add(b, brass(r - 12, 1.7 * s.b) + brass(r, 1.7 * s.b) + brass(r + 7, 1.7 * s.b) * .5, 1.35, 0, .6); s.add(b + 2, brass(r + 1 - 12, 1.2 * s.b) + brass(r + 1, 1.2 * s.b), 1.1, 0, .6)
+        s.add(b, bass(r - 12 if r > 33 else r, 3.8 * s.b, 240), 1.1)
+        for k in range(16): s.add(b + k * .25, strings(r + (24, 27, 31, 24, 25, 24, 31, 30)[k % 8], .2, 2600, .015) * 2, .7 + .3 * (i % 4) / 3, .3, .3)
+        if i >= 4: [s.add(b, choir(r + o, 4.2 * s.b), 1.7, 0, .9) for o in (24, 27, 31)]
+        if i >= 8: s.add(b, choir((72, 75, 68, 67)[i % 4], 2 * s.b) , 2.4, .2, 1); s.add(b + 2, choir((74, 72, 67, 66)[i % 4], 2.1 * s.b), 2.4, .2, 1)
+        if i % 4 == 3: s.add(b, riser(4 * s.b), .8); s.add(b + 4, crash_cymbal(), .9, 0, .5)
+    s.render("titan", room=2.6, level=.21)
+def farewell():  # piano and one cello, for the losses
+    s = Song(62, 16); ch = [(38, 57, 62, 65), (46, 58, 62, 65), (43, 58, 62, 67), (45, 57, 61, 64), (41, 57, 60, 65), (36, 55, 60, 64), (43, 55, 58, 62), (45, 57, 61, 67)] * 2
+    for i, c in enumerate(ch):
+        b = i * 4; s.add(b, piano(c[0], 5, .6), .9, -.2, .5); late = lambda: rng.uniform(0, .025)
+        for k, j in enumerate((1, 2, 3, 2, 1, 2, 3, 2)): s.add(b + k * .5 + late(), piano(c[j], 3.2, rng.uniform(.36, .48)), .8, .15 * j - .3, .55)
+        if i >= 4: [s.add(b, strings(n, 4.4 * s.b, 1500, .8), .75 if i < 8 else 1.05, 0, .8) for n in (c[0] + 12, c[1], c[3])]
+    tune = [(0, 69, 2.5), (2.5, 67, .5), (3, 65, 1), (4, 62, 3), (7, 65, 1), (8, 67, 2), (10, 70, 1.5), (11.5, 69, .5), (12, 69, 3.5), (16, 72, 2.5), (18.5, 70, .5), (19, 69, 1), (20, 67, 2), (22, 64, 2), (24, 65, 1.5), (25.5, 67, .5), (26, 62, 2), (28, 64, 1), (29, 61, 2.6)]
+    for b, n, d in tune: s.add(b + rng.uniform(0, .03), piano(n + 12, 3.4, .62), .85, .2, .6); s.add(32 + b, cello(n - 12 if n > 71 else n, d * s.b * 1.04), .95, -.1, .7)
+    s.render("farewell", room=3.2, level=.11)
+def stealth():  # do not wake them
+    s = Song(96, 16); r = 40
+    for i in range(16):
+        b = i * 4; [s.add(b + k * .5, bass(r + (0, 0, 12, 0, 1, 0, 7, 6)[k], .11, 320 + 140 * np.sin(i * .8)), .7, 0, .15) for k in range(8)]
+        s.add(b, kick(.6), .8, 0, .3); s.add(b + .4, kick(.4), .6, 0, .3); [s.add(b + k, stick(), .2 + .1 * (k == 3.5), .6 * np.sin(k * 5), .9) for k in (1, 2.75, 3.5)]
+        if i % 2 == 0: s.add(b, strings((64, 65, 63, 64)[i // 2 % 4], 8.4 * s.b, 3400, 2.2) + strings((76, 77, 76, 75)[i // 2 % 4], 8.4 * s.b, 4200, 2.8) * .5, .75, 0, .9)
+        if i % 4 == 2: s.add(b + 1, bouzouki(64, 1.6, .6), .6, -.4, 1.1); s.add(b + 1.5, bouzouki(65, 2, .6), .6, -.4, 1.1)
+        if i % 8 == 7: s.add(b, choir(52, 4 * s.b) + choir(53, 4 * s.b), 1.3, 0, 1)
+    s.render("stealth", room=2.6, level=.1)
+NINE = ((0, 1), (1, 0), (1.5, 0), (2, 1), (3, 0), (4, 1), (5, 0), (5.5, 0), (6, 1), (7, 0), (8, 0))  # zeibekiko: nine heavy steps
+ZTUNE = [(0, 7, 1.5), (1.5, 8, .5), (2, 7, 1), (3, 5, .5), (3.5, 4, .5), (4, 5, 2), (6, 4, .5), (6.5, 2, .5), (7, 1, .5), (7.5, 2, .5), (8, 0, 1), (9, 4, 1.5), (10.5, 5, .5), (11, 4, 1), (12, 2, .5), (12.5, 1, .5), (13, 2, 2), (15, 1, .5), (15.5, 2, .5), (16, 0, 2),
+         (18, 9, 1), (19, 8, .5), (19.5, 7, .5), (20, 8, 1.5), (21.5, 7, .5), (22, 5, 2), (24, 7, .5), (24.5, 5, .5), (25, 4, .5), (25.5, 2, .5), (26, 4, 1), (27, 5, 1), (28, 4, .5), (28.5, 2, .5), (29, 1, 1), (30, 2, .5), (30.5, 1, .5), (31, 0, 5)]
+def zeibekiko(s, bars, root, drums, low):
+    for i in range(bars):
+        b = i * 9; r = (0, 0, 3, 0, 0, 1, 1, 0)[i % 8]; rt = scale(root, r) - 12
+        if drums: [s.add(b + k, darbuka(d), .8, .1 if d else -.25, .25) for k, d in NINE]
+        for k in (0, 2, 4, 6): s.add(b + k, low(rt - 12), .9, 0, .15)
+        for k in (1, 3, 5, 7, 8): [s.add(b + k + j * .014, guitar(rt + o, .5), .5, .35, .3) for j, o in enumerate((0, 4 if r in (0, 1) else 3, 7, 12))]
+def athens():  # Episode 2: a zeibekiko under a black sky
+    s = Song(66, 18); zeibekiko(s, 8, 62, True, lambda n: bass(n, .8, 380))
+    for i in range(4): [s.add(i * 18, strings(n, 18.4 * s.b, 1500, 1.8), 1.0, 0, .8) for n in (38, 50, 57, (66, 67, 63, 66)[i])]; s.add(i * 18, taiko(.8), .8, 0, .7)
+    for b, k, d in ZTUNE: s.add(b, tremolo(scale(62, k), d * s.b) if d >= 1.5 else bouzouki(scale(62, k), d * s.b + .5), 1.1, -.15, .6); s.add(36 + b, tremolo(scale(62, k), d * s.b) if d >= 1.5 else bouzouki(scale(62, k), d * s.b + .5), .8, -.2, .6); s.add(36 + b, choir(scale(62, k) - 12, d * s.b * 1.05), 1.6, .1, .9)
+    s.render("athens", room=2.6, level=.15)
+def rebetiko():  # a taverna on the van's radio
+    s = Song(84, 18); zeibekiko(s, 8, 62, True, lambda n: guitar(n + 12, .8) * 1.4)
+    for rep in (0, 36):
+        for b, k, d in ZTUNE: s.add(rep + b, tremolo(scale(62, k), d * s.b) if d >= 2 else bouzouki(scale(62, k), d * s.b + .4), 1.2, -.2, .25); rep and s.add(rep + b, bouzouki(scale(62, k + 2), d * s.b + .3, .7), .8, .3, .25)
+        for b in (8.5, 17.5, 26.5, 35.5): [s.add(rep + b - .5 + j * .125, bouzouki(scale(74, 4 - j), .3, .6), .7, .1, .3) for j in range(4)]
+    s.render("radio_rebetiko", room=.9, level=.14)
+
 # ---- effects ----
 def noise(d): return rng.standard_normal(int(d * SR))
 def mix(parts, dur):
@@ -149,7 +256,7 @@ SFX = {
   "pickup": lambda: np.concatenate([keys(n, .09) for n in (76, 81)] + [keys(88, .4)]) * 3, "cash": lambda: np.concatenate([keys(95, .07), keys(100, .5)]) * 3, "deliver": lambda: np.concatenate([keys(n, .11) for n in (69, 73, 76)] + [keys(81, .8)]) * 3,
   "mission": lambda: mix([(i * .14, lead(n, 1.6 - i * .14)) for i, n in enumerate((62, 66, 69, 74, 78))], 1.6) * 1.6, "fail": lambda: mix([(i * .25, lead(n, 1.4 - i * .25)) for i, n in enumerate((62, 58, 50))], 1.4) * 1.8,
   "ui_move": lambda: pluck(84, .09) * 2, "ui_ok": lambda: np.concatenate([pluck(76, .07), pluck(88, .25)]) * 2, "door": lambda: (filt(noise(.25), 600) * 3 + sweep(150, 60, .25, 18)) * np.exp(-_t(.25) * 22),
-  "horn": lambda: (saw(392, _t(.55)) + saw(494, _t(.55))) * .3 * env(int(.55 * SR), .01, .05, .9, .08), "skid": lambda: filt(noise(1.2), [900, 2600], "band") * (1 + .5 * np.sin(2 * np.pi * 47 * _t(1.2))), "overdrive": lambda: (sweep(70, 900, 1.1, -1.4) * .5 + filt(noise(1.1), 1800) * .3) * env(int(1.1 * SR), .5, .1, 1, .45),
+  "horn": lambda: (saw(392, _t(.55)) + saw(494, _t(.55))) * .3 * env(int(.55 * SR), .01, .05, .9, .08), "skid": lambda: filt(noise(1.2), [900, 2600], "band") * (1 + .5 * np.sin(2 * np.pi * 47 * _t(1.2))), "mite": lambda: sweep(1500, 3100, .22, -5) * np.sign(np.sin(2 * np.pi * 63 * _t(.22))) * env(int(.22 * SR), .01, .05, .7, .1), "charge": lambda: (sweep(180, 1900, 1.5, -1.1) * .5 + sweep(272, 2850, 1.5, -1.1) * .25 + filt(noise(1.5), 2600, "high") * .12) * (_t(1.5) / 1.5) ** 1.4, "lance": lambda: np.tanh((sweep(3400, 120, .9, 7) + .7 * sweep(2100, 70, .9, 5) + filt(noise(.9), 3200) * np.exp(-_t(.9) * 9) * 1.4) * np.exp(-_t(.9) * 4.5) * 1.5), "cloak": lambda: (sweep(240, 900, .8, -1.5) * np.sin(2 * np.pi * 11 * _t(.8)) + filt(noise(.8), [1200, 4000], "band") * .4) * np.sin(np.pi * _t(.8) / .8) ** 2, "ward": lambda: (np.sin(2 * np.pi * 523 * _t(.35)) + .6 * np.sin(2 * np.pi * 787 * _t(.35))) * np.exp(-_t(.35) * 12), "overdrive": lambda: (sweep(70, 900, 1.1, -1.4) * .5 + filt(noise(1.1), 1800) * .3) * env(int(1.1 * SR), .5, .1, 1, .45),
   "mothership": lambda: np.tanh((sweep(74, 55, 5, .8) + sweep(110.5, 82, 5, .8) + .7 * sweep(37, 27, 5, .5)) * env(5 * SR, .7, .3, .9, 2.4) * 1.8 + filt(noise(5), 180) * env(5 * SR, .7, .3, .9, 2.4) * 2), "beam": lambda: (saw(110, _t(2)) * .3 + np.sin(2 * np.pi * 440 * _t(2)) * .3) * (.7 + .3 * np.sin(2 * np.pi * 8 * _t(2))),
   "cannon": lambda: shot(.16, 3000, 34, 180), "lock": lambda: np.sin(2 * np.pi * 1660 * _t(.09)) * env(int(.09 * SR), .004, .01, .9, .02), "missile": lambda: np.tanh((filt(noise(1.6), [300, 2600], "band") * 3 + sweep(300, 90, 1.6, 2) * .4) * env(int(1.6 * SR), .03, .3, .55, .9)),
   "throw": lambda: filt(noise(.22), [500, 2400], "band") * np.sin(np.pi * _t(.22) / .22) ** 2, "splash": lambda: filt(noise(.9), 1800) * np.exp(-_t(.9) * 5), "heartbeat": lambda: mix([(0, kick()), (.22, kick(.7))], .9), "ocean": lambda: filt(noise(8), 700) * (.45 + .35 * np.sin(2 * np.pi * _t(8) / 8)),
@@ -177,7 +284,7 @@ SFX["step_gear"] = lambda: mix([(0, grit(.14, 7, 2600, 7000)), (.02, np.sin(2 * 
 SFX["step_heavy"] = lambda: np.tanh(mix([(0, sweep(88, 34, .5, 14) * np.exp(-_t(.5) * 9) * 1.6), (0, filt(noise(.3), 340) * np.exp(-_t(.3) * 16) * 3)], .52))
 SFX["land"] = lambda: mix([(0, thud(66, 22, .26) * 1.3), (0, filt(noise(.16), [200, 1400], "band") * np.exp(-_t(.16) * 34) * 1.4), (.03, thud(80, 30) * .7), (.05, brush(.18, [800, 3600], .03, .5) * .5)], .34)
 SFX["roll"] = lambda: mix([(0, brush(.3, [400, 2600], .08, .6)), (.12, thud(70, 24, .24)), (.2, brush(.34, [500, 3200], .1, .6) * .8), (.38, thud(82, 34) * .7)], .6)
-SONGS = dict(menu=menu, radio_sunny=sunny, radio_lofi=lofi, combat=combat, dread=dread, finale=finale)
+SONGS = dict(menu=menu, radio_sunny=sunny, radio_lofi=lofi, combat=combat, dread=dread, finale=finale, battle=battle, titan=titan, farewell=farewell, stealth=stealth, athens=athens, radio_rebetiko=rebetiko)
 want = sys.argv[1:] or [*SONGS, "sfx"]
 for w in want:
     if w in SONGS: SONGS[w]()
