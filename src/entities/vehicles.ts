@@ -18,7 +18,7 @@ export class Vehicle {
   /** Has a driver who is not one of the couple: it can only be borrowed once the invasion has begun. */
   owned = false;
   lane: { edge: RoadEdge; from: number; d: number; speed: number; cruise: number } | null = null;
-  readonly flight = newFlight(); private gear: THREE.Object3D | null = null; private cone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null; /** 0 to 1: how far the jet's flame has turned blue. */ private burnBlue = 0;
+  readonly flight = newFlight(); private gear: THREE.Object3D | null = null; private cone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null; /** The colour of the jet's flame now, on its way to the next one. */ private flame = FIRE.normal.clone();
   private wheels: { pivot: THREE.Group; front: boolean }[] = []; private body: THREE.Object3D; private hood: THREE.Vector3 | null = null;
   constructor(game: Game, kind: string, x: number, z: number, yaw: number, paint: string | number = PAINT[Math.floor(Math.random() * PAINT.length)]!) {
     this.spec = kind === 'jet' ? JET : VEHICLES[kind]!; this.s = newVehicleState(x, game.world.height(x, z), z, yaw); this.health = this.spec.health;
@@ -45,7 +45,7 @@ export class Vehicle {
   sync(dt: number) {
     const s = this.s; this.root.position.set(s.x, s.y, s.z); this.root.rotation.set(s.pitch, s.yaw, s.roll, 'YXZ');
     for (const w of this.wheels) { w.pivot.rotation.x = s.spin % (Math.PI * 2); if (w.front) w.pivot.rotation.y = damp(w.pivot.rotation.y, s.steer, 14, dt); }
-    if (this.gear) this.gear.visible = s.grounded || s.air < 1.5; if (this.cone) { const k = this.driver ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.burnBlue = damp(this.burnBlue, this.nitro.on ? 1 : 0, 7, dt); this.cone.material.color.lerpColors(FLAME, FLAME_NITRO, this.burnBlue); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * (this.input.hyper ? 14 : 6)) * (0.9 + Math.random() * 0.2)); }
+    if (this.gear) this.gear.visible = s.grounded || s.air < 1.5; if (this.cone) { const k = this.driver ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.cone.material.color.copy(this.flame.lerp(!this.nitro.on ? FIRE.normal : this.input.hyper ? FIRE.hyper : FIRE.boost, 1 - Math.exp(-7 * dt))); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * (this.input.hyper ? 14 : 6)) * (0.9 + Math.random() * 0.2)); }
     this.root.updateMatrixWorld(true);
   }
 }
@@ -120,10 +120,10 @@ export class VehicleSystem {
   }
   /** Exhaust fire while nitro burns, with a kick when it lights. */
   private flames(v: Vehicle, first: boolean) {
-    const g = this.game, s = v.s, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), vel = new THREE.Vector3(s.vx * 0.97, s.vy * 0.5, s.vz * 0.97), p = new THREE.Vector3();
+    const g = this.game, s = v.s, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), vel = new THREE.Vector3(s.vx * 0.97, s.vy * 0.5, s.vz * 0.97), p = new THREE.Vector3(), [core, outer] = !v.spec.air ? [0xbfe4ff, 0x3a8cff] : v.input.hyper ? [0xffffff, 0xf2f6ff] : [0xc8ffff, 0x18e0ff];
     if (first) { g.audio.play('overdrive', { at: v.driver === g.player ? undefined : v.root.position, vol: 0.55, rate: 1.7, gap: 0.6 }); if (v.driver === g.player) g.fx.shake = Math.max(g.fx.shake, 0.5); }
-    for (const side of v.spec.bike ? [0.14] : [-0.5, 0.5]) for (let i = 0; i < 3; i++) { const back = v.spec.length / 2 + 0.05 + i * 0.22; p.set(s.x - fx * back + fz * side, s.y + (v.spec.bike ? 0.42 : 0.36), s.z - fz * back - fx * side); g.fx.emit(p, vel, { life: 0.07 + Math.random() * 0.07, s0: 0.42 - i * 0.08, s1: 0.1, color: i ? 0x3a8cff : 0xbfe4ff, power: 3.2 }); }
-    g.fx.flash(p, 0x4a9cff, 14); if (v.driver === g.player) g.fx.shake = Math.max(g.fx.shake, 0.14);
+    for (const side of v.spec.bike ? [0.14] : [-0.5, 0.5]) for (let i = 0; i < 3; i++) { const back = v.spec.length / 2 + 0.05 + i * 0.22; p.set(s.x - fx * back + fz * side, s.y + (v.spec.bike ? 0.42 : 0.36), s.z - fz * back - fx * side); g.fx.emit(p, vel, { life: 0.07 + Math.random() * 0.07, s0: 0.42 - i * 0.08, s1: 0.1, color: i ? outer : core, power: 3.2 }); }
+    g.fx.flash(p, outer, v.spec.air && v.input.hyper ? 5 : 14); if (v.driver === g.player) g.fx.shake = Math.max(g.fx.shake, 0.14);
   }
   private crashed(v: Vehicle, impact: number) {
     impact = Math.min(impact, 33); // a nitro crash wrecks a light car, but never kills anyone in good health
@@ -191,8 +191,8 @@ export class VehicleSystem {
 }
 /** Share of the half width cars keep to: the right-hand lane, or the middle of a one-way street. */
 const lane = (e: RoadEdge) => (e.oneway ? 0 : 0.5);
-/** The jet's exhaust: orange in normal flight, electric blue on the afterburner, like the nitro of the cars. */
-const FLAME = new THREE.Color(2.6, 1.3, 0.5), FLAME_NITRO = new THREE.Color(0.25, 1.1, 4.2);
-const CONE = new THREE.ConeGeometry(0.4, 1, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), CONE_SKIN = new THREE.MeshBasicMaterial({ color: FLAME, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+/** The jet's exhaust: red in normal flight, cyan on the afterburner, white at hyper speed. */
+const FIRE = { normal: new THREE.Color(1.7, 0.015, 0.015), boost: new THREE.Color(0.1, 2.6, 3.2), hyper: new THREE.Color(2.2, 2.2, 2.2) };
+const CONE = new THREE.ConeGeometry(0.4, 1, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), CONE_SKIN = new THREE.MeshBasicMaterial({ color: FIRE.normal, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const CHARRED = new THREE.MeshStandardMaterial({ color: 0x1c1a19, roughness: 1 });
 const ends = (v: Vehicle, r: number) => (v.spec.bike ? [0] : [-(v.spec.length / 2 - r), 0, v.spec.length / 2 - r]);
