@@ -5,7 +5,7 @@ import { FAR } from './mothership.ts';
 export interface Gate { to: RegionId | null; x: number; z: number; /** Half its width, in metres. */ half: number; from: number; /** The small mothership that has to fall first. */ ship?: string }
 
 /** The island's wall is a ring far out at sea; a city's stands on the edge of its map. */
-export const RING = 10600, EDGE = HALF_WORLD - 14, WALL_TOP = CITY ? 2200 : 3000;
+export const RING = 10600, EDGE = HALF_WORLD - 14, WALL_TOP = CITY ? 2200 : 3000, /** It goes on, hard to see, as high as anyone can fly. */ WALL_END = 6000;
 const away = Math.hypot(FAR.x, FAR.z);
 /** The journey is a chain: island, Athens, Thessaloniki, and one day a fourth place. Each gate lies in the direction of its neighbour. */
 const GATES: Record<RegionId, Gate[]> = {

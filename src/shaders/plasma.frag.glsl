@@ -23,7 +23,7 @@ void main(){
     float quick = vfbm(q * vec2(.021, .008) + vec2(slow * 4., -time * .55));
     float veins = pow(1. - abs(2. * slow - 1.), 14.), sparks = pow(1. - abs(2. * quick - 1.), 10.) * near;
     c = vec3(.42, .14, .95) * (.05 + slow * slow * .7) + vec3(.2, .72, 1.) * veins * .5 + vec3(.6, .5, 1.) * sparks * .6;
-    c *= mix(.42, 1., near) * (1. - smoothstep(.5, 1., y));
+    c *= mix(.42, 1., near) * mix(1., .1, smoothstep(.5, 1., y));
     c += vec3(.35, .3, 1.) * exp(-max(m.y, 0.) / 26.) * .5; // where it meets the ground
     vec2 g = abs(fract(q / 80.) - .5);
     for (int i = 0; i < RIPPLES; i++) {
@@ -31,7 +31,7 @@ void main(){
       if (fade > 0.) c += (vec3(.45, .6, 1.) * exp(-pow((d - t * 330.) / 26., 2.)) + vec3(.8, .5, 1.) * exp(-d / 40.) + vec3(.4, .35, 1.) * smoothstep(.44, .5, max(g.x, g.y)) * smoothstep(280., 0., d)) * fade * fade;
     }
     c *= 1. - hole;
-    c += vec3(1.2, .8, .3) * frame * (1. - smoothstep(.45, .9, y)) * (.35 + quick * .6);
+    c += vec3(1.2, .8, .3) * frame * mix(1., .06, smoothstep(.45, .9, y)) * (.35 + quick * .6);
   }
   gl_FragColor = vec4(c / (1. + max(c.r, max(c.g, c.b)) * .8), 1.);
 }

@@ -7,7 +7,7 @@ import { FLIGHT } from '../entities/flight.ts';
 import { Flotilla } from '../combat/flotilla.ts';
 import type { Vehicle } from '../entities/vehicles.ts';
 import { t } from '../i18n/i18n.ts';
-import { FLEET, HERE, HOLDERS, entrance, gateAt, rim, type Gate } from '../world/links.ts';
+import { FLEET, HERE, HOLDERS, entrance, WALL_TOP, gateAt, rim, type Gate } from '../world/links.ts';
 import { FAR, SHIP, buildMothership } from '../world/mothership.ts';
 import { PlasmaWall } from '../world/plasmaWall.ts';
 
@@ -52,8 +52,9 @@ export class Borders {
   }
   /** At the wall: through an open gate, or back. */
   private meet(j: Vehicle) {
-    const s = j.s, r = rim(s.x, s.z), g = this.game; if (r.out < -14) return; const gate = gateAt(s.x, s.z);
+    const s = j.s, r = rim(s.x, s.z), g = this.game; if (r.out < -14) return; const high = s.y > WALL_TOP, gate = high ? null : gateAt(s.x, s.z);
     if (gate?.to && this.isOpen(gate)) { if (g.missions.active) { this.rebound(j, r); this.say(t('Not now. We have a delivery to make.')); } else if (r.out > 30) this.go(gate.to); return; }
+    if (high || s.pitch > 0.2) { s.x -= r.nx * (r.out + 14.5); s.z -= r.nz * (r.out + 14.5); if (!high) this.wall.strike({ x: s.x, y: s.y, z: s.z }); return; } // whoever climbs slides up along the wall, and is never turned round
     this.rebound(j, r); this.say(t(gate && gate.to === null ? 'Beyond this wall lies Xanthi. The way there is not open yet.' : gate ? gate.ship ? 'A small mothership holds this gate shut. Shoot it down.' : 'The mothership holds this wall. It will not open until the ship is gone.' : 'The plasma wall. Nothing gets through.'));
   }
   private talk = -99;

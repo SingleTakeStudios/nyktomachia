@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CITY } from '../config.ts';
 import { plasmaFrag, plasmaVert } from '../shaders/index.ts';
-import { EDGE, HERE, RING, WALL_TOP } from './links.ts';
+import { EDGE, HERE, RING, WALL_END, WALL_TOP } from './links.ts';
 
 const RIPPLES = 6;
 export interface Source { x: number; y: number; z: number }
@@ -11,7 +11,7 @@ export class PlasmaWall {
   constructor(scene: THREE.Scene, sources: Source[]) {
     this.sources = sources; const p: number[] = [], along: number[] = [], fan: number[] = [], side: number[] = [], idx: number[] = [], ring: [number, number][] = [], n = CITY ? 32 : 192;
     for (let i = 0; i <= n; i++) { if (!CITY) { const a = (i / n) * Math.PI * 2; ring.push([Math.sin(a) * RING, Math.cos(a) * RING]); continue; } const q = (i / n) * 4, f = (q % 1) * 2 - 1, k = Math.floor(q) % 4; ring.push(k === 0 ? [f * EDGE, -EDGE] : k === 1 ? [EDGE, f * EDGE] : k === 2 ? [-f * EDGE, EDGE] : [-EDGE, -f * EDGE]); }
-    let s = 0; ring.forEach(([x, z], i) => { if (i) s += Math.hypot(x - ring[i - 1]![0], z - ring[i - 1]![1]); for (const y of [-60, WALL_TOP]) { p.push(x, y, z); along.push(s); fan.push(-1); side.push(0); } if (i) { const a = i * 2; idx.push(a - 2, a - 1, a, a, a - 1, a + 1); } }); this.first = idx.length;
+    let s = 0; ring.forEach(([x, z], i) => { if (i) s += Math.hypot(x - ring[i - 1]![0], z - ring[i - 1]![1]); for (const y of [-60, WALL_END]) { p.push(x, y, z); along.push(s); fan.push(-1); side.push(0); } if (i) { const a = i * 2; idx.push(a - 2, a - 1, a, a, a - 1, a + 1); } }); this.first = idx.length;
     for (const o of sources) { // a triangle from the ship to a stretch of the wall
       const d = Math.hypot(o.x, o.z), nx = CITY ? (Math.abs(o.x) > Math.abs(o.z) ? Math.sign(o.x) : 0) : o.x / d, nz = CITY ? (nx ? 0 : Math.sign(o.z)) : o.z / d, fx = CITY ? (nx ? nx * EDGE : o.x) : nx * RING, fz = CITY ? (nz ? nz * EDGE : o.z) : nz * RING, w = CITY ? 620 : 2300, at = p.length / 3;
       p.push(o.x, o.y, o.z, fx + nz * w, 0, fz - nx * w, fx, 0, fz, fx - nz * w, 0, fz + nx * w); along.push(0, 0, 0, 0); fan.push(1, 0, 0, 0); side.push(0, -1, 0, 1); idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
