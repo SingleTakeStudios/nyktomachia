@@ -22,8 +22,8 @@ from resemblyzer import VoiceEncoder, preprocess_wav
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "../.."); DIR, LANG = sys.argv[1:3]; want = set(sys.argv[3:])
 OUT = os.path.join(ROOT, "public/audio/voice", "el" if LANG == "el" else ""); REF = os.path.join(DIR, "ref"); os.makedirs(OUT, exist_ok=True); os.makedirs(REF, exist_ok=True)
-CAST = {"danae": "af_heart", "nikos": "am_michael", "nar": "bm_fable", "sol": "am_eric", "dora": "bf_emma", "sgt": "am_onyx", "prof": "bm_george", "envoy": "bf_isabella", "radio": "am_puck", "civ_f": "af_bella", "civ_m": "am_fenrir"}
-RADIO = {"dora", "sgt", "prof", "radio"}; IN_PERSON = ("rc_", "g_", "tr_", "un_", "m3_prof")  # these speakers stand in front of you
+CAST = {"danae": "af_heart", "nikos": "am_michael", "nar": "bm_fable", "sol": "am_eric", "dora": "bf_emma", "sgt": "am_onyx", "prof": "bm_george", "envoy": "bf_isabella", "radio": "am_puck", "civ_f": "af_bella", "civ_m": "am_fenrir", "irini": "af_sarah", "mother": "bf_alice", "stratos": "bm_lewis"}
+RADIO = {"dora", "sgt", "prof", "radio", "irini", "stratos"}; IN_PERSON = ("rc_", "g_", "tr_", "un_", "m3_prof", "gl_", "dl_", "fw_", "a1_meds", "ae_", "te_", "t1_hello", "t1_meds")  # these speakers stand in front of you
 SAMPLE = "The boat leaves the harbour at seven in the morning. By noon we are out on open water, with bread, olives and a good strong wind."
 LOUD = re.compile(r"shout|scream|loud|calling out|panick"); QUIET = re.compile(r"whisper|quiet|soft|low\b|sleepy|hissing")
 read = lambda p: json.load(open(os.path.join(ROOT, p)))
