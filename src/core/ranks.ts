@@ -5,6 +5,11 @@ export const TOP_LEVEL = RANKS.length;
 export const PER_LEVEL = { health: 5, damage: 0.03 };
 /** XP it takes to get from `level` to the next one. */
 export const stepXp = (level: number) => 150 + 110 * (level - 1);
+/** XP for finishing each mission of the story, and what the fights in it are usually worth. */
+export const MISSION_XP = [0, 0, 0, 0, 350, 450, 550, 800, 1200, 300, 500, 600, 900, 1000, 500, 600, 700, 800, 900, 1500, 600, 700, 800, 900, 1000, 2000];
+const FIGHTS = [0, 0, 0, 0, 240, 500, 510, 210, 530, 0, 290, 300, 490, 0, 140, 520, 310, 420, 710, 600, 170, 520, 420, 410, 610, 600];
+/** The XP of someone who has played the story up to this mission. */
+export const expectedXp = (story: number) => MISSION_XP.slice(0, story).reduce((a, b) => a + b, 0) + FIGHTS.slice(0, story).reduce((a, b) => a + b, 0);
 /** Level reached with this much XP in total, and progress towards the next. */
 export function standing(xp: number) { let level = 1, left = xp; while (level < TOP_LEVEL && left >= stepXp(level)) left -= stepXp(level++); const need = level < TOP_LEVEL ? stepXp(level) : 0; return { level, rank: RANKS[level - 1]!, into: need ? left : 0, need }; }
 
