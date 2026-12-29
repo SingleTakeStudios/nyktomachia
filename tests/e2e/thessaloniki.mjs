@@ -1,14 +1,14 @@
-// Episode 3: a new game starts in the jet and its story on landing; hyper speed is safe over the city; free roam stays playable, saves and continues; nobody ends up in the sea.
+// Thessaloniki: whoever has just arrived starts in the jet, and the story on landing; hyper speed is safe over the city; free roam stays playable, saves and continues; nobody ends up in the sea.
 // Usage: node tests/e2e/thessaloniki.mjs [folder for a picture]
 import { launch } from './browser.mjs';
 const b = await launch(), { page, errors } = await b.player('/', { viewport: { width: 640, height: 360 }, settings: { quality: 'low', language: 'el' } }); let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', name, more); };
 try {
-  await page.waitForSelector('#s-main.on', { timeout: 60000 }); await page.click('[data-act=episode][data-region=thessaloniki]'); await page.waitForFunction(() => /thessaloniki/.test(sessionStorage.getItem('nyktomachia.region')) && document.querySelector('#s-main.on [data-region=island]'), null, { timeout: 60000 });
-  check('the menu opens episode 3', /Θεσσαλονίκη/.test(await page.textContent('#s-main h2')) && !!(await page.$('#main-nav [data-act=missions]')) && (await page.$$('#main-nav [data-act=episode]')).length === 2);
-  await page.click('#main-nav [data-go=hero]'); await page.click('[data-hero=danae]'); await page.waitForTimeout(1500);
+  await page.waitForSelector('#s-main.on', { timeout: 60000 }); await page.evaluate(() => { localStorage.setItem('nyktomachia.save', JSON.stringify({ v: 2, hero: 'danae', mission: 20, region: 'thessaloniki', x: 13, z: 716, hour: 9, cash: 0, health: 100, armor: 0, ammo: { rifle: 200 }, weapons: ['pistol', 'rifle'], grenades: 0, upgrades: {}, visited: [], stats: {}, savedAt: 1, xp: 9000 })); sessionStorage.clear(); }); await page.reload(); await page.waitForSelector('#s-main.on [data-act=continue]', { timeout: 60000 });
+  check('the menu continues in Thessaloniki', /Θεσσαλονίκη/.test(await page.textContent('[data-act=continue]')) && !!(await page.$('#main-nav [data-act=missions]')));
+  await page.click('[data-act=continue]'); await page.waitForTimeout(1500);
   check('the story waits while the couple are in the air', await page.evaluate(() => { const m = window.__game.missions; return m.index === 0 && !m.active && m.hold; }));
-  await page.evaluate(async () => { const M = await import('/src/story/missions.ts'); window.__start('danae', M.practice(6, 'danae')); }); await page.waitForTimeout(600);
+  await page.evaluate(async () => { const M = await import('/src/story/missions.ts'); window.__start('danae', M.practice(26, 'danae')); }); await page.waitForTimeout(600);
   const r = await page.evaluate(async () => {
     const g = window.__game, step = Object.getPrototypeOf(g).update.bind(g), w = g.world, out = {}; g.update = () => {}; const run = async (s, f) => { for (let i = 0; i < s * 30; i++) { f?.(); step(1 / 30); if (i % 60 === 0) await new Promise(q => setTimeout(q)); } };
     { // the tour: in the air from the first frame, never into a roof, out by parachute, and up again
@@ -34,6 +34,6 @@ try {
   check('no mission runs on the ground by the White Tower', r.start.every(Boolean), r.start[2]); check('nobody can walk into the sea', r.low > 1 && r.moved > 8, `lowest ${r.low.toFixed(2)} m, moved ${r.moved.toFixed(0)} m`);
   check('a van that leaves the quay comes back to a street', r.van[0] < -1.1 && r.van[1] > 2, r.van.map(n => n.toFixed(1)).join(' ')); check('side jobs work', r.job && r.paid); check('hyper speed passes Mach 2 and never hits a roof', r.hyper[0] === 0 && r.hyper[1] > 680 && r.hyper[2] > 4, JSON.stringify(r.hyper)); check('after the story the invasion is over and the sun is still caged', !r.calm[0] && r.calm[1], JSON.stringify([r.calm, r.cars, r.people]));
   if (process.argv[2]) { await page.evaluate(() => { delete window.__game.update; window.__ui.show('map'); }); await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(500); await page.screenshot({ path: `${process.argv[2]}/map.jpg`, type: 'jpeg', quality: 88 }); }
-  await page.reload(); await page.waitForSelector('#s-main.on [data-act=continue]', { timeout: 60000 }); await page.click('[data-act=continue]'); await page.waitForTimeout(800); const at = await page.evaluate(() => [window.__game.player.pos.x, window.__game.player.pos.z, localStorage.getItem('nyktomachia.save.thessaloniki') !== null || Object.keys(localStorage).join()]); check('the game continues in the air above the place where it was saved', Math.hypot(at[0] + 600, at[1] - 60) < 160 && await page.evaluate(() => window.__game.air.flying), JSON.stringify(at));
+  await page.reload(); await page.waitForSelector('#s-main.on [data-act=continue]', { timeout: 60000 }); await page.click('[data-act=continue]'); await page.waitForTimeout(800); const at = await page.evaluate(() => [window.__game.player.pos.x, window.__game.player.pos.z, JSON.parse(localStorage.getItem('nyktomachia.save')).region]); check('the game continues in the air above the place where it was saved', Math.hypot(at[0] + 600, at[1] - 60) < 160 && await page.evaluate(() => window.__game.air.flying), JSON.stringify(at));
 } catch (e) { bad++; console.log('ERR', String(e).slice(0, 800)); }
 if (errors.length) { bad++; console.log([...new Set(errors)].slice(0, 5).join('\n')); } await b.close(); process.exit(bad ? 1 : 0);

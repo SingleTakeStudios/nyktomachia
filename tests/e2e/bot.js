@@ -7,7 +7,7 @@ window.bot = async (mission, { limit = 700, invulnerable = false } = {}) => {
   const fight = () => { const p = g.player, e = p.eye(); let t = null, bd = 90; for (const a of g.aliens.list) if (a.alive) { const d = a.pos.distanceTo(p.pos), q = a.aimPoint(a.pos.clone()); if (d < bd && g.world.collision.clear(e.x, e.y, e.z, q.x, q.y, q.z)) { bd = d; t = q; } }
     const st = g.aliens.structures.find(s => s.health > 0 && s.pos.distanceTo(p.pos) < 60); if (!t && st) t = st.pos.clone().setY(st.pos.y + 6); if (!t) return false; const c = g.camera.position; g.cam.yaw = Math.atan2(t.x - c.x, t.z - c.z); g.cam.pitch = Math.atan2(t.y - c.y, D(t.x - c.x, t.z - c.z)); i.aim = true; i.fire = Math.floor(sim * 10) % 3 !== 0; i.moveX = Math.sin(sim * 0.9) * 0.8; if (st && bd > 40) g.arsenal.select('launcher'); else if (g.arsenal.current === 'launcher') g.arsenal.select('rifle'); if (g.bond >= 100) g.startOverdrive(); return true; };
   const start = performance.now();
-  while (g.missions.index === mission && sim < limit) {
+  const at = g.missions.index; while (g.missions.index === at && sim < limit) {
     i.moveX = i.moveY = i.throttle = i.steer = 0; i.fire = i.aim = false; const m = g.missions, s = m.current, p = g.player, key = `${m.step}:${s?.do ?? 'start'}`; if (key !== last) { log.push(`${sim.toFixed(0)}s ${key}`); last = key; stuckAt = sim; } if (sim - stuckAt > (s?.do === 'destroy' || s?.do === 'sabotage' || s?.do === 'airstrike' ? 480 : 160)) { log.push(`STUCK ${key}: ${m.objective} foes=${g.aliens.list.filter(a => a.alive).map(a => a.kind + a.pos.distanceTo(p.pos).toFixed(0))}`); break; }
     if (g.cinematic) { if (sim - stuckAt > 25) g.scenes.skip(); } else if (!m.active && m.mission?.start) hop(m.mission.start.at[0], m.mission.start.at[1] + 2);
     else if (!p.down && s) { if (invulnerable) p.health = p.maxHealth; minHp = Math.min(minHp, p.health); const t = m.goal ?? { x: p.pos.x, z: p.pos.z };
@@ -29,5 +29,5 @@ window.bot = async (mission, { limit = 700, invulnerable = false } = {}) => {
     else if (p.down) { /* wait for the partner */ }
     i.held.clear(); for (const k of i.keys) if (k === 'ShiftLeft') i.held.add('run'); i.enabled = true; step(STEP); i.keys.clear(); i.hit.clear(); sim += STEP; if (Math.round(sim * 30) % 20 === 0) await new Promise(r => setTimeout(r)); else await null;
   }
-  g.ui.failed = realUi; return { done: g.missions.index !== mission, fails, sim: Math.round(sim), minHp: Math.round(minHp), wall: Math.round(performance.now() - start), cash: g.cash, log, bad: [g.player.pos, g.partner.pos].some(v => !Number.isFinite(v.x + v.y + v.z)) };
+  g.ui.failed = realUi; return { done: g.missions.index !== at, fails, sim: Math.round(sim), minHp: Math.round(minHp), wall: Math.round(performance.now() - start), cash: g.cash, log, bad: [g.player.pos, g.partner.pos].some(v => !Number.isFinite(v.x + v.y + v.z)) };
 };

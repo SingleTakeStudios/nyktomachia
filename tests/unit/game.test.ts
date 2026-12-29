@@ -9,7 +9,9 @@ import { THESSALONIKI_MISSIONS } from '../../src/story/missions.thessaloniki.ts'
 import { ATHENS_LAYOUT, ATHENS_SITES } from '../../src/world/athens/layout.ts';
 import { THESSALONIKI_LAYOUT, THESSALONIKI_SITES } from '../../src/world/thessaloniki/layout.ts';
 import { MISSIONS as ISLAND, flagsBefore, phases } from '../../src/story/missions.ts';
-import { parseSave } from '../../src/core/save.ts';
+import { joinSaves, parseSave } from '../../src/core/save.ts';
+import { FIRST, STORY, local, regionOf } from '../../src/config.ts';
+import { MISSION_XP, expectedXp } from '../../src/core/ranks.ts';
 import { Arsenal } from '../../src/combat/weapons.ts';
 import { HEROES } from '../../src/config.ts';
 import { RANKS, TOP_LEVEL, insignia, standing, stepXp } from '../../src/core/ranks.ts';
@@ -108,4 +110,15 @@ test('nitro makes every vehicle much faster, runs dry, refills and wears off', (
     const e = { tank: 1, on: false, spent: false }; for (let i = 0; i < 1600; i++) stepNitro(e, true, DT, true); assert.ok(e.on && e.tank === 1);
     drive(v.id, 12, 1, 0, flat, s); assert.ok(s.vz < v.top * 1.06, `${v.id} still at ${s.vz.toFixed(0)}`);
   }
+});
+
+test('one story: the regions follow each other without gaps, and ranks grow with it', () => {
+  assert.deepEqual([FIRST.athens, FIRST.thessaloniki, STORY], [ISLAND.length, ISLAND.length + ATHENS_MISSIONS.length, MISSIONS.length]); assert.equal(MISSION_XP.length, STORY);
+  assert.deepEqual([0, 13, 14, 19, 20, 26].map(regionOf), ['island', 'island', 'athens', 'athens', 'thessaloniki', 'thessaloniki']); assert.deepEqual([local(20, 'athens'), local(3, 'athens'), local(26, 'island'), local(22, 'thessaloniki')], [6, 0, 14, 2]);
+  assert.equal(standing(expectedXp(4)).level, 1); for (let i = 1; i <= STORY; i++) assert.ok(expectedXp(i) >= expectedXp(i - 1)); assert.equal(standing(expectedXp(20)).level, TOP_LEVEL);
+});
+test('saves from when every region had its own are joined, once', () => {
+  const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }, sv = (mission: number, more = {}) => JSON.stringify({ v: 2, hero: 'danae', mission, x: 1, z: 2, hour: 9, cash: 5, health: 80, armor: 0, ammo: {}, weapons: ['pistol'], grenades: 0, upgrades: {}, visited: [], stats: {}, savedAt: 0, ...more });
+  m.set('nyktomachia.save', sv(5, { cash: 700, upgrades: { a: 2 } })); joinSaves(store); assert.equal(m.get('nyktomachia.save'), sv(5, { cash: 700, upgrades: { a: 2 } }));
+  m.set('nyktomachia.save.athens', sv(3, { at: { step: 2, x: 0, z: 0, yaw: 0, flags: [] } })); joinSaves(store); const s = parseSave(m.get('nyktomachia.save')!)!; assert.deepEqual([m.size, s.mission, s.region, s.cash, s.upgrades.a, s.at?.step, s.xp], [1, 17, 'athens', 700, 2, 2, expectedXp(17)]);
 });
