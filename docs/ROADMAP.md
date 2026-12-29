@@ -1,6 +1,8 @@
 # Roadmap
 
-The plan for the full game. Episodes 1 to 3 can be played today; everything after them is an idea, and the order can still change.
+The plan for the full game. The island, Athens and Thessaloniki can be played today; everything after them is an idea, and the order can still change.
+
+It is one game with one story and one saved game. New places continue it.
 
 ## The rule of every city
 
@@ -11,12 +13,12 @@ The plan for the full game. Episodes 1 to 3 can be played today; everything afte
 
 ## Act 1: Greece
 
-| Episode | Place | State |
-|---|---|---|
-| 1 | The Island (Thalassini) | playable |
-| 2 | Athens | playable |
-| 3 | Thessaloniki | playable |
-| 4 | Xanthi | next: the old town, the Nestos gorge, and the first gate out of the country |
+| Place | State |
+|---|---|
+| The Island (Thalassini) | playable |
+| Athens | playable |
+| Thessaloniki | playable |
+| Xanthi | next: the old town, the Nestos gorge, and the first gate out of the country |
 
 ## Act 2: Europe
 
@@ -43,7 +45,7 @@ San Francisco, Las Vegas, Houston, Washington, New York. Coming from Tokyo, the 
 ## Act 5: Payback
 
 - The Earth is free, but the sun is still in its cage. The UN, NASA and ESA build a starship that flies at the speed of light, with what the couple took out of the motherships.
-- **Out:** break the cage round the sun. The first real daylight since Episode 1.
+- **Out:** break the cage round the sun. The first real daylight since the war began.
 - **The flight** to the aliens' home world. Hyper speed in the jet (Ctrl) is the small version of this.
 - **Their world:** destroy the military bases, not the cities. The couple have seen what the other way looks like.
 - **The last delivery:** a peace treaty, signature required. The game began with a parcel that needed one.
@@ -53,6 +55,7 @@ San Francisco, Las Vegas, Houston, Washington, New York. Coming from Tokyo, the 
 
 - **Maps.** `tools/maps/build.py` turns OpenStreetMap data into a city. Each new one needs its landmarks modelled by hand and its own trees, cars and house colours.
 - **Download size.** Cities should load on demand, so that nobody downloads twenty of them to play one.
+- **Ranks.** Whoever plays from the start is a Colonel, the top rank, by the end of the island. A longer game needs more ranks or slower ones.
 - **Boss variety.** The four phases stay, but each act needs a new interior and a new kind of core.
 - **Languages.** Every city adds about forty spoken lines in English and Greek.
 - **Space.** A new flight model and a new kind of map. It is the largest single piece of work here.
