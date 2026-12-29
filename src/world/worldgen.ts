@@ -2,19 +2,23 @@
  * Pure island generator: heightfield + road distance field. No three.js or DOM, so it runs in a Web Worker and in unit tests.
  * Physics and rendering read the same grid, which is why wheels and feet always touch the visible ground.
  */
-import { HALF_WORLD, WORLD_SEED, WORLD_SIZE } from '../config.ts';
+import { ATHENS, CITY, HALF_WORLD, WORLD_SEED, WORLD_SIZE } from '../config.ts';
 import { clamp, fbm, lerp, noise2, smoothstep } from '../core/math.ts';
 import { MOUNTAIN, SITES, TOWNS, townDistance, RUNWAY, runwayDistance } from './layout.ts';
 import type { RoadNetwork } from './roads.ts';
+import type { CityMesh } from './realcity/buildings.ts';
+import { relief } from './athens/relief.ts';
+import { measured, shore } from './realcity/ground.ts';
 
 export const GRID = 2049;
-export const CELL = WORLD_SIZE / (GRID - 1); // 5 m
+export const CELL = WORLD_SIZE / (GRID - 1); // 5 m, or 2.5 m in the cities
 const S = WORLD_SEED % 1000;
 
 export interface WorldData {
   height: Float32Array;
   /** Per grid point: signed lateral offset, distance along edge (from nearest end), unsigned distance, half width (+100 if urban). */
   road: Float32Array;
+  /** Only in a real city: every building, ready to draw. */ city?: CityMesh;
 }
 
 const BAYS: [number, number, number][] = [
@@ -58,6 +62,7 @@ const siteHeights = SITES.map(s => clamp(naturalHeight(s.x, s.z), 5, 420));
 TOWNS.forEach((t, i) => { if (t.style === 'city' || t.style === 'beach') townHeights[i] = 6; });
 
 export function baseHeight(x: number, z: number): number {
+  if (CITY) return ATHENS ? relief(x, z) : measured(x, z);
   let h = naturalHeight(x, z);
   for (let i = 0; i < TOWNS.length; i++) {
     const d = townDistance(TOWNS[i]!, x, z);
@@ -93,8 +98,8 @@ export function generateWorld(net: RoadNetwork, progress: (f: number) => void = 
     if (j % 128 === 0) progress((j / GRID) * 0.8);
   }
 
-  const REACH = 48, FAR = 60;
-  const weight = new Float32Array(GRID * GRID), level = new Float32Array(GRID * GRID);
+  const REACH = CITY ? 20 : 48, SHOULDER = CITY ? 3 : 6, FAR = 60;
+  const owner = new Float32Array(GRID * GRID).fill(FAR), weight = new Float32Array(GRID * GRID), level = new Float32Array(GRID * GRID);
   for (let i = 0; i < GRID * GRID; i++) road[i * 4 + 2] = FAR;
   const profiles = roadProfiles(net);
   for (const e of net.edges) {
@@ -112,12 +117,14 @@ export function generateWorld(net: RoadNetwork, progress: (f: number) => void = 
         if (d > REACH) continue;
         const q = j * GRID + i, w = 1 / (d + 0.5) ** 3;
         weight[q]! += w; level[q]! += w * lerp(prof[k]!, prof[k + 1]!, t);
-        if (d < road[q * 4 + 2]!) {
+        const reach = !CITY ? d : d - e.half - (!e.walk && d < e.half + CELL * 1.6 ? 100 : 0); // a footpath beside a wide street must not cut into its asphalt or kerb
+        if (reach < owner[q]!) {
+          owner[q] = reach;
           const s = along + l * t;
           road[q * 4] = ((x - ax) * dz - (z - az) * dx) / l;
           road[q * 4 + 1] = Math.min(s, e.len - s);
           road[q * 4 + 2] = d;
-          road[q * 4 + 3] = e.half + (e.urban ? 100 : 0);
+          road[q * 4 + 3] = e.half + (e.walk ? 200 : e.urban ? 100 : 0);
         }
       }
       along += l;
@@ -126,8 +133,9 @@ export function generateWorld(net: RoadNetwork, progress: (f: number) => void = 
   for (let q = 0; q < GRID * GRID; q++) {
     if (!weight[q]) continue;
     const half = road[q * 4 + 3]! % 100;
-    height[q] = lerp(level[q]! / weight[q]!, height[q]!, smoothstep(half + 6, REACH, road[q * 4 + 2]!));
+    height[q] = lerp(level[q]! / weight[q]!, height[q]!, smoothstep(half + SHOULDER, REACH, road[q * 4 + 2]!));
   }
+  if (CITY) for (let q = 0; q < GRID * GRID; q++) height[q] = shore(height[q]!, q % GRID, Math.floor(q / GRID), GRID);
   progress(1);
   return { height, road };
 }

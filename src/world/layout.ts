@@ -3,12 +3,18 @@
  * Pure data: no three.js, so it can be unit-tested and drawn on the map.
  * x = east, z = south, metres from the island centre.
  */
+import { ATHENS, CITY } from '../config.ts';
+import { ATHENS_LAYOUT, ATHENS_SITES } from './athens/layout.ts';
+import { THESSALONIKI_LAYOUT, THESSALONIKI_SITES } from './thessaloniki/layout.ts';
+
+const REAL = ATHENS ? ATHENS_LAYOUT : THESSALONIKI_LAYOUT; // means something only when CITY is true
+
 export interface Town {
   id: string; name: string; x: number; z: number;
   cols: number; rows: number; block: number;
   style: 'city' | 'beach' | 'town' | 'suburb' | 'village'; roadHalf: number;
 }
-export const TOWNS: Town[] = [
+export const ISLAND_TOWNS: Town[] = [
   { id: 'port', name: 'Chora', x: 300, z: 2500, cols: 13, rows: 9, block: 100, style: 'city', roadHalf: 7 },
   { id: 'coral', name: 'Golden Beach', x: -2700, z: 1900, cols: 6, rows: 4, block: 96, style: 'beach', roadHalf: 6 },
   { id: 'north', name: 'Vorino', x: -500, z: -3350, cols: 5, rows: 3, block: 92, style: 'village', roadHalf: 5.5 },
@@ -25,13 +31,14 @@ export const TOWNS: Town[] = [
   { id: 'pefki', name: 'Pefki', x: 200, z: -2620, cols: 4, rows: 3, block: 96, style: 'village', roadHalf: 5.5 },
   { id: 'aloni', name: 'Aloni', x: -2280, z: -1700, cols: 3, rows: 3, block: 96, style: 'village', roadHalf: 5.5 },
 ];
+export const TOWNS = CITY ? REAL.towns : ISLAND_TOWNS;
 /** The airstrip below Fort Kastro. It runs east to west; `half` is half its length, `width` half its width. */
-export const RUNWAY = { x: 2050, z: -1950, half: 330, width: 17 };
+export const RUNWAY = { x: CITY ? 1e6 : 2050, z: -1950, half: 330, width: 17 }; // the cities have none
 /** Distance from the levelled ground around the airstrip, negative inside. */
 export const runwayDistance = (x: number, z: number) => Math.max(Math.abs(x - RUNWAY.x) - RUNWAY.half - 60, Math.abs(z - RUNWAY.z) - 75);
 
 export interface Site { id: string; name: string; x: number; z: number; model?: string; yaw: number; flat: number; icon: string }
-export const SITES: Site[] = [
+const ISLAND_SITES: Site[] = [
   { id: 'depot', name: 'Pelekanos Express HQ', x: -300, z: 2400, model: 'depot', yaw: 0, flat: 0, icon: 'P' },
   { id: 'observatory', name: 'Thalassini Observatory', x: -1150, z: 330, model: 'observatory', yaw: 0, flat: 55, icon: 'O' },
   { id: 'farm', name: 'Drakos Estate', x: 2980, z: 640, model: 'barn', yaw: 0, flat: 80, icon: 'F' },
@@ -43,8 +50,10 @@ export const SITES: Site[] = [
   { id: 'spire3', name: 'Spire: Eastern Plain', x: 3300, z: 1500, yaw: 0, flat: 45, icon: 'S' },
   { id: 'landing', name: 'Landing Zone', x: 1350, z: 700, yaw: 0, flat: 150, icon: 'X' },
 ];
+export const SITES = CITY ? (ATHENS ? ATHENS_SITES : THESSALONIKI_SITES) : ISLAND_SITES;
+/** Finds a site by name. In the cities the island's own are still known, for the island scenes and missions that share the code. */
 export const site = (id: string): Site => {
-  const s = SITES.find(v => v.id === id);
+  const s = SITES.find(v => v.id === id) ?? ISLAND_SITES.find(v => v.id === id);
   if (!s) throw new Error(`Unknown site "${id}"`);
   return s;
 };
@@ -89,7 +98,7 @@ export const RURAL_ROADS: { half: number; pts: (string | [number, number])[] }[]
 
 export const townOrigin = (t: Town) => ({ x: t.x - (t.cols * t.block) / 2, z: t.z - (t.rows * t.block) / 2 });
 export const townById = (id: string): Town => {
-  const t = TOWNS.find(v => v.id === id);
+  const t = ISLAND_TOWNS.find(v => v.id === id);
   if (!t) throw new Error(`Unknown town "${id}"`);
   return t;
 };
@@ -102,6 +111,7 @@ export const townDistance = (t: Town, x: number, z: number) =>
   Math.max(Math.abs(x - t.x) - (t.cols * t.block) / 2, Math.abs(z - t.z) - (t.rows * t.block) / 2);
 
 export function placeName(x: number, z: number): string {
+  if (CITY) return REAL.place(x, z);
   for (const t of TOWNS) if (townDistance(t, x, z) < 60) return t.name;
   if (runwayDistance(x, z) < 0) return 'Kastro Airfield';
   for (const s of SITES) if (Math.hypot(s.x - x, s.z - z) < 170 && !s.id.startsWith('spire')) return s.name;
@@ -111,7 +121,7 @@ export function placeName(x: number, z: number): string {
 }
 
 /** Pelekanos drop boxes: save, heal, shop, side jobs and fast travel. */
-export const MAILBOXES: { id: string; name: string; x: number; z: number; yaw: number }[] = [
+const ISLAND_BOXES: { id: string; name: string; x: number; z: number; yaw: number }[] = [
   { id: 'hq', name: 'Pelekanos HQ', x: -272, z: 2439, yaw: 0 },
   { id: 'downtown', name: 'Chora Square', x: 312, z: 2558.9, yaw: 0 },
   { id: 'coral', name: 'Golden Beach', x: -2664, z: 1908, yaw: 0 },
@@ -128,8 +138,10 @@ export const MAILBOXES: { id: string; name: string; x: number; z: number; yaw: n
   { id: 'marathi', name: 'Marathi', x: 3594, z: -442.4, yaw: 0 },
   { id: 'airfield', name: 'Kastro Airfield', x: 2392, z: -1978, yaw: 1.57 },
 ];
+export const MAILBOXES = CITY ? REAL.boxes : ISLAND_BOXES;
 /** Sidewalk spot halfway along the street running east from a town corner. */
 export function doorstep(town: string, col: number, row: number): [number, number] {
+  if (CITY && REAL.towns.some(t => t.id === town)) return REAL.door(town, col, row);
   const [x, z] = cornerOf(town, col, row), t = townById(town);
   return [x + t.block / 2, z + t.roadHalf + 2];
 }

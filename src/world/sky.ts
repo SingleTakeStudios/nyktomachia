@@ -49,16 +49,16 @@ export class Sky {
     while (i < KEYS.length - 2 && KEYS[i + 1]!.t <= this.hour) i++;
     const a = KEYS[i]!, b = KEYS[i + 1]!, t = clamp((this.hour - a.t) / (b.t - a.t), 0, 1), inv = this.invasion;
     this.cage = damp(this.cage, this.cageTarget, 0.5, dt); const dark = Math.max(smoothstep(19, 20.6, this.hour), 1 - smoothstep(5.2, 6.8, this.hour)), g = smoothstep(0.1, 1, this.cage) * (1 - dark);
-    this.u.top.value.lerpColors(a.top, b.top, t).lerp(C(0x2a1550), inv * 0.5).lerp(C(0x0d1026), g * 0.9);
-    this.u.hor.value.lerpColors(a.hor, b.hor, t).lerp(C(0xa8487f), inv * 0.38).lerp(C(0x6b3038), g * 0.88).lerp(C(0x2b2350), inv * dark * 0.6);
-    this.sun.color.lerpColors(a.sun, b.sun, t).lerp(C(0xffa890), inv * 0.22).lerp(C(0xff8a55), g * 0.8);
+    this.u.top.value.lerpColors(a.top, b.top, t).lerp(C(0x2a1550), inv * 0.5).lerp(C(0x05070f), g * 0.94);
+    this.u.hor.value.lerpColors(a.hor, b.hor, t).lerp(C(0xa8487f), inv * 0.38).lerp(C(0x33161c), g * 0.92).lerp(C(0x2b2350), inv * dark * 0.6);
+    this.sun.color.lerpColors(a.sun, b.sun, t).lerp(C(0xffa890), inv * 0.22).lerp(C(0xff6a38), g * 0.88);
     this.u.sunCol.value.copy(this.sun.color);
-    this.night = Math.max(dark, g * 0.72); // a caged sun leaves the days like the end of dusk
+    this.night = Math.max(dark, g * 0.9); // a caged sun leaves the days like the last of dusk
     this.u.night.value = this.night; this.u.inv.value = inv;
     const isDay = this.hour > 5.8 && this.hour < 19.8; this.caged = isDay ? this.cage : 0; this.u.cage.value = this.caged;
     const arc = isDay ? ((this.hour - 5.8) / 14) * Math.PI : (((this.hour + 24 - 19.8) % 24) / 10) * Math.PI;
     this.sunDir.set(Math.cos(arc), Math.max(Math.sin(arc) * 0.95, 0.09), 0.5).normalize();
-    this.sun.intensity = lerp(a.sunI, b.sunI, t) * (1 - inv * 0.2) * (1 - g * 0.6) * (1 - this.shade * 0.4);
+    this.sun.intensity = lerp(a.sunI, b.sunI, t) * (1 - inv * 0.2) * (1 - g * 0.84) * (1 - this.shade * 0.4);
     this.hemi.intensity = lerp(a.amb, b.amb, t) * 1.15 * (1 + this.fill) * (1 + 0.28 * Math.max(g, inv * dark)) * (1 - this.shade * 0.1);
     this.hemi.color.copy(this.u.top.value).lerp(this.u.hor.value, 0.55).lerp(C(0xffffff), 0.35);
     this.fog.color.copy(this.u.hor.value).lerp(this.u.top.value, 0.18);

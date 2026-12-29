@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import type { Assets } from '../core/assets.ts';
+import { ATHENS, CITY } from '../config.ts';
 import { clamp, lerp } from '../core/math.ts';
 import { site } from './layout.ts';
 import { mothershipColor } from '../shaders/index.ts';
 
+export interface Hull { x: number; y: number; z: number; wide: number; tall: number; r: number }
 /** The ship hangs over the landing zone and reaches from the observatory to the east coast. `wide` and `tall` stretch the model, `y` is the height of its rim and `r` its radius, in metres. */
-export const SHIP = { x: site('landing').x, z: site('landing').z, y: 1150, wide: 64.5, tall: 45, r: 2920 } as const;
+export const SHIP = { x: site('landing').x, z: site('landing').z, ...(ATHENS ? { y: 900, wide: 42, tall: 30, r: 1900 } : CITY ? { y: 900, wide: 33.2, tall: 26, r: 1500 } : { y: 1150, wide: 64.5, tall: 45, r: 2920 }) } as const satisfies Hull; // the ones over the cities are smaller
+/** The second ship of the island, out at sea on the way to Athens. It holds the plasma wall, and is the same model at 62%. */
+export const FAR: Hull = { x: -7200, y: 1500, z: -3480, wide: SHIP.wide * 0.62, tall: SHIP.tall * 0.62, r: SHIP.r * 0.62 };
 type Profile = readonly (readonly [number, number])[];
 /** Hull heights by radius, in model units. The same numbers shape the model in tools/blender/build_models.py. */
 const TOP: Profile = [[0, 6], [13, 4.7], [22, 3.3], [31, 2], [40, 0.9], [45, 0.3]], BELOW: Profile = [[0, -5.6], [7, -4.7], [12, -3.8], [22.2, -3], [35.2, -1.7], [44.6, -0.6], [45, 0.3]];
 const at = (p: Profile, r: number) => { for (let i = 1; i < p.length; i++) if (r <= p[i]![0]) { const a = p[i - 1]!, b = p[i]!; return lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])); } return p[p.length - 1]![1]; };
 /** Metres above the sea of the hull's upper and lower skin, `d` metres from its axis. */
-export const hullTop = (d: number) => SHIP.y + at(TOP, d / SHIP.wide) * SHIP.tall;
-export const hullBelow = (d: number) => SHIP.y + at(BELOW, d / SHIP.wide) * SHIP.tall;
+export const hullTop = (d: number, h: Hull = SHIP) => h.y + at(TOP, d / h.wide) * h.tall;
+export const hullBelow = (d: number, h: Hull = SHIP) => h.y + at(BELOW, d / h.wide) * h.tall;
 /** How deep a place is in the ship's shadow: 0 in the open, 1 well under the hull. */
 export const underShip = (x: number, y: number, z: number) => (y > SHIP.y ? 0 : clamp((SHIP.r + 250 - Math.hypot(x - SHIP.x, z - SHIP.z)) / 900, 0, 1));
 

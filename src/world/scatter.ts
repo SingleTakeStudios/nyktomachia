@@ -5,7 +5,7 @@ import type { PropSpot } from './city.ts';
 import type { Circle, CollisionWorld } from './collision.ts';
 import { RUNWAY, SITES, TOWNS, runwayDistance, townDistance } from './layout.ts';
 import { CELL as GCELL, GRID, gridIndex, type WorldData } from './worldgen.ts';
-import { HALF_WORLD } from '../config.ts';
+import { CITY, HALF_WORLD } from '../config.ts';
 import { grassVert, grassFrag } from '../shaders/index.ts';
 
 const TILE = 80, NEAR_MAX = 700;
@@ -58,8 +58,8 @@ export class Scatter {
       const tr = KINDS[kind]!.trunk;
       if (solid && tr) t!.col.push(this.col.addCircle(x, z, tr * s, y + 6 * s));
     };
-    for (const p of this.placed.get(key) ?? []) add(p.kind, p.x, p.z, p.yaw, p.scale, false);
-    const rng = new Rng(hash2(i, j, 5)), n = Math.round(26 * this.density);
+    for (const p of this.placed.get(key) ?? []) add(p.kind, p.x, p.z, p.yaw, p.scale, CITY);
+    const rng = new Rng(hash2(i, j, 5)), n = CITY ? 0 : Math.round(26 * this.density); // the map of a real city already knows its trees
     for (let k = 0; k < n; k++) {
       const x = (i + rng.next()) * TILE, z = (j + rng.next()) * TILE, roll = rng.next(), s = rng.range(0.75, 1.35), yaw = rng.range(0, 6.28);
       const h = this.col.ground(x, z);
@@ -113,17 +113,17 @@ export class Scatter {
 }
 
 /** Grass that lives entirely on the GPU: a fixed patch of tufts wraps around the camera and reads height and roads from textures. */
-export function createGrass(heightTex: THREE.Texture, roadTex: THREE.Texture, count: number) {
+export function createGrass(heightTex: THREE.Texture, roadTex: THREE.Texture, count: number, ground: THREE.Texture | null = null) {
   const g = new THREE.InstancedBufferGeometry(), v: number[] = [];
   for (let k = 0; k < 3; k++) { const a = k * 2.1, c = Math.cos(a) * 0.07, s = Math.sin(a) * 0.07, ox = Math.cos(a * 3) * 0.16, oz = Math.sin(a * 3) * 0.16; v.push(ox - c, 0, oz - s, ox + c, 0, oz + s, ox + s * 1.5, 0.5 + k * 0.1, oz + c * 1.5); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   const off = new Float32Array(count * 3), rng = new Rng(3), SIZE = 110;
   for (let i = 0; i < count; i++) { off[i * 3] = rng.next() * SIZE; off[i * 3 + 1] = rng.next() * SIZE; off[i * 3 + 2] = rng.next(); }
   g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 3)); g.instanceCount = count;
-  const u = { uH: { value: heightTex }, uR: { value: roadTex }, cam: { value: new THREE.Vector3() }, time: { value: 0 }, light: { value: new THREE.Color() }, fogC: { value: new THREE.Color() } };
+  const u = { uH: { value: heightTex }, uR: { value: roadTex }, cam: { value: new THREE.Vector3() }, time: { value: 0 }, light: { value: new THREE.Color() }, fogC: { value: new THREE.Color() }, uGround: { value: ground } };
   const towns = TOWNS.map(t => new THREE.Vector4(t.x, t.z, (t.cols * t.block) / 2, (t.rows * t.block) / 2)); towns.push(new THREE.Vector4(RUNWAY.x, RUNWAY.z, RUNWAY.half - 4, RUNWAY.width - 6));
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    defines: { GRID, HALF_WORLD: HALF_WORLD.toFixed(1), CELL: GCELL.toFixed(1), PATCH_SIZE: SIZE.toFixed(1), TOWN_COUNT: TOWNS.length }, uniforms: { ...u, towns: { value: towns } }, side: THREE.DoubleSide,
+    defines: { GRID, HALF_WORLD: HALF_WORLD.toFixed(1), CELL: GCELL.toFixed(1), PATCH_SIZE: SIZE.toFixed(1), TOWN_COUNT: TOWNS.length, ...(CITY ? { REAL_CITY: '' } : {}) }, uniforms: { ...u, towns: { value: towns } }, side: THREE.DoubleSide,
     vertexShader: grassVert,
     fragmentShader: grassFrag,
   }));

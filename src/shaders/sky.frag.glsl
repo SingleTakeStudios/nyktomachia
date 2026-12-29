@@ -7,8 +7,8 @@ void main(){
   vec3 v = normalize(d);
   float y = max(v.y, 0.), s = max(dot(v, sunDir), 0.);
   vec3 c = mix(hor, top, pow(smoothstep(-.02, .75, y), .62));
-  c += sunCol * (pow(s, 6.) * .13 + pow(s, 60.) * .3) * (1. - night * .7);
-  c += sunCol * smoothstep(.99935, .9996, s) * mix(14., 2.2, night);
+  c += sunCol * (pow(s, 6.) * .13 + pow(s, 60.) * .3) * (1. - night * .7) * (1. - cage * .75);
+  c += sunCol * smoothstep(.99935, .9996, s) * mix(14., 2.2, night) * (1. - cage * .85);
   if (v.y > 0.) {
     vec2 st = v.xz / (v.y + .12) * 90.;
     float star = step(.992, h21(floor(st))) * smoothstep(.45, .1, length(fract(st) - .5));
@@ -28,15 +28,15 @@ void main(){
     vec2 q = vec2(dot(v, X), dot(v, Y)) / .125;
     float r = length(q);
     if (dot(v, sunDir) > 0. && r < 3.) {
-      c += vec3(1., .42, .12) * exp(-max(r - 1., 0.) * 3.) * .5 * cage * smoothstep(.8, 1., r);
+      c += vec3(1., .42, .12) * exp(-max(r - 1., 0.) * 3.) * .2 * cage * smoothstep(.8, 1., r);
       if (r < 1.) {
         vec3 n = vec3(q, sqrt(1. - r * r));
         float s1 = sin(.42), c1 = cos(.42);
         n.xy = mat2(c1, s1, -s1, c1) * n.xy;
         float a = fract(atan(n.x, n.z) / 6.28318 + time * .0015), row = floor(asin(clamp(n.y, -1., 1.)) / 3.14159 * 15. + 7.5), m = max(4., floor(30. * cos((row - 7.) / 15. * 3.14159)));
         vec2 f = vec2(fract(a * m), fract(asin(clamp(n.y, -1., 1.)) / 3.14159 * 15. + 7.5));
-        float id = h21(vec2(row, floor(a * m)) + 3.), gap = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)), there = step(id, cage * .955);
-        vec3 hot = mix(vec3(1., .36, .08) * 1.3, vec3(1., .74, .4) * 5.5, smoothstep(1., .1, r)), plate = vec3(.022, .017, .024) * (.6 + id) + vec3(1., .38, .1) * pow(1. - n.z, 3.) * .3;
+        float id = h21(vec2(row, floor(a * m)) + 3.), gap = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)), there = step(id, cage * .985);
+        vec3 hot = mix(vec3(.8, .2, .04) * .7, vec3(1., .5, .2) * 1.9, smoothstep(1., .1, r)), plate = vec3(.022, .017, .024) * (.6 + id) + vec3(1., .38, .1) * pow(1. - n.z, 3.) * .13;
         c = mix(c + hot * .22, mix(hot, plate, smoothstep(.02, .085, gap)), there);
         if (cage > .9) c = mix(c, hot, (1. - there) * .9);
       }

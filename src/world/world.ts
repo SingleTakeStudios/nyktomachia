@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { leafLight, wind, type Assets } from '../core/assets.ts';
+import { ATHENS, CITY } from '../config.ts';
+import { RealCity } from './realcity/city.ts';
+import { horizon } from './realcity/horizon.ts';
 import { City } from './city.ts';
 import { CollisionWorld } from './collision.ts';
 import { RUNWAY, SITES } from './layout.ts';
+import { buildHarbour } from './ferry.ts';
 import { Ocean } from './ocean.ts';
 import { RoadNetwork } from './roads.ts';
 import { Scatter, createGrass } from './scatter.ts';
@@ -10,11 +14,11 @@ import { Sky } from './sky.ts';
 import { Terrain } from './terrain.ts';
 import { sampleHeight, type WorldData } from './worldgen.ts';
 
-export interface Quality { shadow: number; density: number; grass: number; pixelRatio: number; bloom: boolean }
+export interface Quality { shadow: number; density: number; grass: number; pixelRatio: number; bloom: boolean; /** How far the buildings of a real city are drawn, and how far they have real balconies. */ city: number; balconies: number }
 export const QUALITY: Record<'low' | 'medium' | 'high', Quality> = {
-  low: { shadow: 1024, density: 0.5, grass: 0, pixelRatio: 0.75, bloom: false },
-  medium: { shadow: 2048, density: 0.8, grass: 14000, pixelRatio: 1, bloom: true },
-  high: { shadow: 3072, density: 1.1, grass: 34000, pixelRatio: 1.5, bloom: true },
+  low: { shadow: 1024, density: 0.5, grass: 0, pixelRatio: 0.75, bloom: false, city: 1500, balconies: 0 },
+  medium: { shadow: 2048, density: 0.8, grass: 14000, pixelRatio: 1, bloom: true, city: 2600, balconies: 110 },
+  high: { shadow: 3072, density: 1.1, grass: 34000, pixelRatio: 1.5, bloom: true, city: 4200, balconies: 170 },
 };
 const FOOTPRINT: Record<string, [number, number, number]> = { depot: [34, 20, 8], barn: [12, 18, 8], bunker: [16, 12, 4.4] };
 
@@ -22,8 +26,9 @@ const FOOTPRINT: Record<string, [number, number, number]> = { depot: [34, 20, 8]
 export class World {
   readonly roads = new RoadNetwork();
   readonly collision: CollisionWorld;
-  readonly terrain: Terrain; readonly sky: Sky; readonly ocean: Ocean; readonly city: City; readonly scatter: Scatter;
+  readonly terrain: Terrain; readonly sky: Sky; readonly ocean: Ocean; readonly city: City | RealCity; readonly scatter: Scatter;
   readonly data: WorldData; /** A flat floor in the air that replaces the ground inside its rectangle: the mothership's. */ deck: { x0: number; x1: number; z0: number; z1: number; y: number } | null = null;
+  /** The harbour of Chora; the cities have none. */ readonly harbour: ReturnType<typeof buildHarbour> | null = null;
   private grass: ReturnType<typeof createGrass> | null = null;
   private light = new THREE.Color();
 
@@ -32,11 +37,11 @@ export class World {
     this.collision = new CollisionWorld((x, z) => { const d = this.deck; return d && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 ? d.y : sampleHeight(data.height, x, z); }, (x, z) => sampleHeight(data.height, x, z));
     this.terrain = new Terrain(data); this.sky = new Sky(scene, q.shadow);
     this.ocean = new Ocean(this.terrain.heightTex, this.sky);
-    this.city = new City(this.collision);
+    this.city = data.city ? new RealCity(this.collision, data.city, q.city, q.balconies) : new City(this.collision);
     this.scatter = new Scatter(assets, data, this.collision, this.city.props, q.density);
     scene.add(this.terrain.group, this.ocean.mesh, this.city.group, this.scatter.group);
-    if (q.grass) { this.grass = createGrass(this.terrain.heightTex, this.terrain.roadTex, q.grass); scene.add(this.grass.mesh); }
-    scene.add(runway(this.height(RUNWAY.x, RUNWAY.z)));
+    if (q.grass) { this.grass = createGrass(this.terrain.heightTex, this.terrain.roadTex, q.grass, this.terrain.groundTex); scene.add(this.grass.mesh); }
+    if (CITY) { this.ocean.mesh.visible = !ATHENS; scene.add(horizon((x, z) => this.height(x, z))); } else { this.harbour = buildHarbour(this.collision); scene.add(this.harbour.group, runway(this.height(RUNWAY.x, RUNWAY.z))); }
     for (const s of SITES) if (s.model) {
       const m = assets.model(s.model), y = this.height(s.x, s.z);
       m.position.set(s.x, y, s.z); m.rotation.y = s.yaw; scene.add(m);
@@ -48,6 +53,8 @@ export class World {
     }
   }
   height(x: number, z: number) { return this.collision.height(x, z); }
+  /** The place itself, or the nearest street when that is inside a building. */
+  outdoors(x: number, z: number): [number, number] { if (!CITY || !this.collision.indoors(x, z)) return [x, z]; const r = this.roads.nearestPoint(x, z); return [r.x, r.z]; }
 
   /** Ground normal, written into `out`. */
   normal(x: number, z: number, out: THREE.Vector3) {
@@ -57,15 +64,15 @@ export class World {
   blackout(on: boolean) { this.city.power.value = on ? 0.16 : 1; this.terrain.power.value = on ? 0.06 : 1; this.scatter.lamps(!on); }
   update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
     wind.value += dt; this.sky.update(dt, focus);
-    this.terrain.update(cam); this.ocean.update(dt, cam, this.sky); this.scatter.update(cam);
+    this.terrain.update(cam); this.ocean.update(dt, cam, this.sky); this.scatter.update(cam); if (this.city instanceof RealCity) this.city.update(cam);
     this.city.night.value = this.terrain.night.value = this.sky.night;
     this.light.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.22 * Math.max(this.sky.sunDir.y + 0.25, 0.2)).add(new THREE.Color().copy(this.sky.hemi.color).multiplyScalar(this.sky.hemi.intensity * 0.3));
     leafLight.value.copy(this.light); this.grass?.update(dt, cam, this.light);
   }
   /** Cheap per-frame version for moving cutscene cameras. */
-  prewarmAt(p: THREE.Vector3) { this.terrain.update(p, 6); this.scatter.update(p); }
+  prewarmAt(p: THREE.Vector3) { this.terrain.update(p, 6); this.scatter.update(p); if (this.city instanceof RealCity) this.city.update(p); }
   /** Builds everything needed around a point right now (after teleports and before the first frame). */
-  prewarm(p: THREE.Vector3) { for (let i = 0; i < 12; i++) if (this.terrain.update(p, 200) === 0) break; this.scatter.update(p, true); }
+  prewarm(p: THREE.Vector3) { for (let i = 0; i < 12; i++) if (this.terrain.update(p, 200) === 0) break; this.scatter.update(p, true); if (this.city instanceof RealCity) this.city.update(p, true); }
 }
 /** The painted airstrip: threshold bars, numbers, centre line, touchdown marks and edge lights. */
 function runway(y: number): THREE.Object3D {

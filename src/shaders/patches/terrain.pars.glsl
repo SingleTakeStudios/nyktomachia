@@ -6,4 +6,7 @@ uniform vec4 uCreep[4], uCover;
 vec3 gGlow = vec3(0.);
 uniform vec4 uTowns[TOWN_COUNT];
 float gRough;
+#ifdef REAL_CITY
+uniform sampler2D uGround;
+#endif
 #include <nykto_noise>

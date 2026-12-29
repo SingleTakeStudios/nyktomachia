@@ -13,7 +13,7 @@ export class Ocean {
       uH: { value: heightTex }, time: { value: 0 }, sunDir: { value: sky.sunDir }, sunCol: { value: sky.sun.color }, hor: { value: sky.fog.color },
       top: { value: sky.hemi.color }, night: { value: 0 }, dens: { value: sky.fog.density },
     };
-    const g = new THREE.CircleGeometry(10800, 128); g.rotateX(-Math.PI / 2);
+    const g = new THREE.CircleGeometry(26000, 128); g.rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       defines: { GRID, HALF_WORLD: HALF_WORLD.toFixed(1), CELL: CELL.toFixed(1) }, uniforms: this.u, transparent: true, depthWrite: true,
       vertexShader: oceanVert,
