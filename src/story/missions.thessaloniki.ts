@@ -6,7 +6,7 @@ const tower = THESSALONIKI_SITES.find(s => s.id === 'depot')!, SEA = [-352, 264]
 /** Where the couple stand at the White Tower, and Stratos's corner of Aristotelous Square. */
 export const WHITE_TOWER = [tower.x, tower.z] as const, SQUARE = [-628, 140] as const;
 
-/** Episode 3. */
+/** The story in Thessaloniki. */
 export const THESSALONIKI_MISSIONS: Mission[] = [
   { id: 't1', title: 'No Permission to Land', brief: 'The sea is going the wrong way.', reward: 500, steps: [
     { do: 'time', hour: 9.2 }, { do: 'music', song: 'dread' }, { do: 'scene', id: 'gulf' }, { do: 'checkpoint', at: WHITE_TOWER, yaw: -2.3 }, { do: 'say', lines: ['t1_lead'] },

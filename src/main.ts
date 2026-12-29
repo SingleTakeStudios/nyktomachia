@@ -1,15 +1,15 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import { Audio } from './audio/audio.ts';
-import { ATHENS, CITY, REGION, THESSALONIKI, WAR, type HeroId } from './config.ts';
+import { ATHENS, CITY, REGION, THESSALONIKI, WAR, local, type HeroId } from './config.ts';
 import { Assets } from './core/assets.ts';
 import { Input } from './core/input.ts';
 import { Renderer } from './core/renderer.ts';
-import { loadSave, loadSettings, type SaveData } from './core/save.ts';
+import { loadSettings, type SaveData } from './core/save.ts';
 import { Game } from './game.ts';
 import { language, setLanguage, t } from './i18n/i18n.ts';
 import { crossing, type Crossing } from './story/borders.ts';
-import { carried } from './story/missions.ts';
+import { landed, practice } from './story/missions.ts';
 import { Ui } from './ui/ui.ts';
 import { QUALITY, World } from './world/world.ts';
 import { site } from './world/layout.ts';
@@ -27,7 +27,7 @@ const ui = new Ui(settings, {
   focus: playing => { input.enabled = playing && mode === 'play'; input.flush(); if (input.enabled) input.lock(); else input.unlock(); },
 });
 
-setLanguage(settings.language); ui.translate(); // after the menus know which episode this is
+setLanguage(settings.language); ui.translate(); // after the menus have been made
 
 /** The streets of a real city, read by the page and by the world worker. */
 async function loadMap(): Promise<ArrayBuffer> { const r = await fetch(`maps/${REGION}.map`); if (!r.ok) throw new Error(`Map: ${r.status}`); return unpack(await r.arrayBuffer()); }
@@ -46,8 +46,8 @@ function stage(g: Game) {
 /** The other backdrops: Philopappou hill before dawn, with the Acropolis across the valley and the ship above it, and the promenade of Thessaloniki at sunset. */
 const LOOKOUT = ATHENS ? { x: -925, z: 868, yaw: 2.37 } : PROMENADE;
 function stageCity(g: Game) { const { x, z, yaw } = LOOKOUT; g.arsenal.unarmed = true; g.world.sky.hour = ATHENS ? 5.1 : 18.7; g.world.sky.invasion = g.world.sky.invasionTarget = ATHENS ? 0.6 : 0.45; g.world.sky.fill = 0.6; g.world.sky.running = false; g.placeCouple(x, z, yaw); g.partner.teleport(x + 0.95, z + 0.75, yaw - 0.35); g.player.rig.play('Idle', 0); g.partner.rig.play('Look', 0); g.scenes.setOccupied(true); g.world.prewarm(g.player.pos); }
-function startGame(hero: HeroId, save: SaveData | null, trial = false, flight: Crossing | null = null) { const g = game!; mode = 'play'; const aloft = !flight && THESSALONIKI && !save?.at && (save?.mission ?? 0) >= WAR.gate || (!flight && THESSALONIKI && !trial && !save?.at && !save?.mission); g.missions.hold = !!flight || aloft; g.world.sky.running = true; g.start(hero, save, trial); g.hud.show(true); ui.show(null); if (flight) g.borders.arrive(flight.from); else if (aloft) firstFlight(g); }
-/** A new game in Thessaloniki, and free roam there, start in the air: over the gulf with the White Tower ahead, or above the place where the game was saved. */
+function startGame(hero: HeroId, save: SaveData | null, trial = false, flight: Crossing | null = null) { const g = game!; mode = 'play'; const at = local(save?.mission ?? 0), aloft = !flight && THESSALONIKI && !save?.at && (at >= WAR.gate || (!trial && at === 0)); g.missions.hold = !!flight || aloft; g.world.sky.running = true; g.start(hero, save, trial); g.hud.show(true); ui.show(null); if (flight?.from) { g.borders.arrive(flight.from); g.save(); } else if (aloft) firstFlight(g); }
+/** Whoever has not landed in Thessaloniki yet, and free roam there, start in the air: over the gulf with the White Tower ahead, or above the place where the game was saved. */
 function firstFlight(g: Game) { const { x, z } = g.player.pos, home = site('depot'), fresh = Math.hypot(x - home.x, z - home.z) < 80, [fx, fz] = fresh ? [-560, 1560] : [x, z]; g.air.tour(fx, fz, Math.atan2(32 - fx, 797 - fz)); }
 
 async function boot() {
@@ -56,7 +56,7 @@ async function boot() {
   const [data] = await Promise.all([makeWorld(f => { part.world = f; tick(); }), assets.load(f => { part.assets = f; tick(); }), document.fonts?.ready]);
   ui.progress(1, t('Whitewashing the houses')); await new Promise(r => setTimeout(r, 30));
   const world = new World(scene, assets, data, q); game = new Game({ scene, camera, renderer, assets, world, input, audio, settings, ui }); ui.game = game;
-  enterMenu(); ui.show('logo'); renderer.gl.compile(scene, camera); requestAnimationFrame(frame); const flight = crossing(); if (flight) startGame(flight.gear.hero, carried(flight.gear.hero, loadSave(), flight.gear), flight.trial, flight); else setTimeout(() => { if (mode === 'menu') ui.show('main'); }, Math.max(300, 2600 - (performance.now() - started)));
+  enterMenu(); ui.show('logo'); renderer.gl.compile(scene, camera); requestAnimationFrame(frame); const c = crossing(); if (c?.from && c.gear) startGame(c.hero, landed(c.gear), c.trial, c); else if (c) { startGame(c.hero, c.pick ? practice(c.pick[0], c.hero, c.pick[1]) : c.gear, c.trial); game.borders.fresh = true; } else setTimeout(() => { if (mode === 'menu') ui.show('main'); }, Math.max(300, 2600 - (performance.now() - started)));
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) Object.assign(window, { __game: game, __ui: ui, __input: input, __start: startGame });
 }
 

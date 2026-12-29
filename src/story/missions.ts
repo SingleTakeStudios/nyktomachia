@@ -1,4 +1,5 @@
-import { ATHENS, CITY, THESSALONIKI, WAR, type HeroId } from '../config.ts';
+import { ATHENS, CITY, FIRST, REGION, THESSALONIKI, local, type HeroId } from '../config.ts';
+import { expectedXp } from '../core/ranks.ts';
 import { ARRIVE, ATHENS_MISSIONS, HOME } from './missions.athens.ts';
 import { SQUARE, THESSALONIKI_MISSIONS, WHITE_TOWER } from './missions.thessaloniki.ts';
 import type { SaveData } from '../core/save.ts';
@@ -10,7 +11,6 @@ import type { PickupKind } from '../combat/pickups.ts';
 import type { SceneId } from './cutscenes.ts';
 import type lines from './lines.json';
 import type { AirStage } from '../combat/airWar.ts';
-import { FLEET } from '../world/links.ts';
 import { PAD } from '../world/hullPad.ts';
 import { BACKUPS, DECK, type Place } from '../world/shipDeck.ts';
 
@@ -167,25 +167,23 @@ export const ISLAND_MISSIONS: Mission[] = [
     { do: 'airstrike', stage: 'core', far: true, text: 'Destroy the core under the second mothership', lines: { core: 'm14_core' }, hint: '[1] cannon   [2] rockets   [3] laser   [Left mouse] fire   [Shift] afterburner' },
     { do: 'wall' }, { do: 'music', song: 'finale' }, { do: 'wait', s: 3 }, { do: 'say', lines: ['m14_open', 'm14_end'] }, { do: 'wait', s: 9 }, { do: 'music', song: 'radio_lofi' } ] },
 ];
+/** The whole story. The places in it are only right for the region this page has loaded; titles and steps always are. */
+export const ALL_MISSIONS: Mission[] = [...ISLAND_MISSIONS, ...ATHENS_MISSIONS, ...THESSALONIKI_MISSIONS];
+/** The part of it that happens here. */
 export const MISSIONS: Mission[] = THESSALONIKI ? THESSALONIKI_MISSIONS : ATHENS ? ATHENS_MISSIONS : ISLAND_MISSIONS;
 
 /** Where to stand for missions that follow straight on from the one before, by index. */
 const AFTER: Record<number, At> = { 0: [depot.x + 9, depot.z + 29], 3: [obs.x + 14, obs.z + 40], 5: [farm.x - 42, farm.z + 52], 7: [fort.x, fort.z + 34], 14: [QUAY[0], QUAY[1] - 8] };
-/** A game that is about to play mission `i` with the gear a player would have by then. One past the last mission is free roam. */
-export function practice(i: number, hero: HeroId, step = 0): SaveData {
-  if (CITY) { const [x, z] = i === 0 ? (ATHENS ? ARRIVE : WHITE_TOWER) : MISSIONS[i]?.start?.at ?? (ATHENS ? HOME : SQUARE); return { v: 2, hero, mission: i, x, z, hour: 9, cash: 1500 + i * 700, health: 100, armor: 60, ammo: { pistol: 90, rifle: 360, shotgun: 48, launcher: 24, arc: 160 }, weapons: ['pistol', 'rifle', 'shotgun', 'launcher', 'arc'], grenades: 6, upgrades: {}, visited: MAILBOXES.map(m => m.id), stats: {}, savedAt: 0, xp: 3000 + i * 600, ...(step ? { at: { step, x, z, yaw: 0, flags: flagsBefore(i, step) } } : {}) }; }
-  const [x, z] = MISSIONS[i]?.start?.at ?? AFTER[i]!, weapons = ['pistol', ...(i >= 4 ? ['rifle'] : []), ...(i >= 5 ? ['shotgun', 'launcher'] : []), ...(i >= 6 ? ['arc'] : [])];
-  return { v: 2, hero, mission: i, x, z, hour: 9, cash: i * 300, health: 100, armor: i >= 4 ? 60 : 0, ammo: { pistol: 90, rifle: 300, shotgun: 40, launcher: 24, arc: 120 }, weapons, grenades: i >= 4 ? 5 : 0, upgrades: {}, visited: MAILBOXES.map(m => m.id), stats: {}, savedAt: 0, ...(step ? { at: { step, x, z, yaw: 0, flags: flagsBefore(i, step) } } : {}) };
+/** Where someone stands who is about to play this region's mission `i`. */
+const spot = (i: number): At => MISSIONS[i]?.start?.at ?? (!CITY ? AFTER[i]! : i === 0 ? (ATHENS ? ARRIVE : WHITE_TOWER) : ATHENS ? HOME : SQUARE);
+/** A game that starts at any mission of the story, with the gear, the money and the rank the couple have by then. Must run on the page of the region it is in. */
+export function practice(story: number, hero: HeroId, step = 0): SaveData {
+  const i = local(story), [x, z] = spot(i), n = Math.max(story, FIRST[REGION]), weapons = ['pistol', ...(n >= 4 ? ['rifle'] : []), ...(n >= 5 ? ['shotgun', 'launcher'] : []), ...(n >= 6 ? ['arc'] : [])];
+  return { v: 2, hero, mission: n, region: REGION, x, z, hour: 9, cash: n * 300, health: 100, armor: n >= 4 ? 60 : 0, ammo: { pistol: 90, rifle: CITY ? 360 : 300, shotgun: 48, launcher: 24, arc: 160 }, weapons, grenades: n >= 4 ? 6 : 0, upgrades: {}, visited: MAILBOXES.map(m => m.id), stats: {}, savedAt: 0, xp: expectedXp(n), ...(step ? { at: { step, x, z, yaw: 0, flags: flagsBefore(i, step) } } : {}) };
 }
-/** A new game in a city. Whoever played the episode before brings along everything they own. */
-export function arrival(hero: HeroId, before: SaveData | null): SaveData {
-  const s = { ...practice(0, hero), visited: ATHENS ? ['koukaki'] : [] }; if (!before || before.mission < WAR.army) return s;
-  return { ...s, cash: Math.max(s.cash, before.cash), upgrades: { ...before.upgrades }, xp: Math.max(s.xp ?? 0, before.xp ?? 0), stats: Object.fromEntries(Object.entries(before.stats).filter(([k]) => !FLEET.some(f => k === `down_${f.id}`))), grenades: Math.max(s.grenades, before.grenades), ammo: Object.fromEntries(Object.entries(s.ammo).map(([k, n]) => [k, Math.max(n, before.ammo[k] ?? 0)])) };
-}
-/** The game someone continues who flies into a region: its own story, with the best of what they had there and what they bring. */
-export function carried(hero: HeroId, own: SaveData | null, gear: SaveData): SaveData {
-  if (!own && CITY) return { ...arrival(hero, gear), hour: gear.hour }; const s = own ?? practice(MISSIONS.length, hero), best = (a: Record<string, number>, b: Record<string, number>) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, Math.max(a[k] ?? 0, b[k] ?? 0)]));
-  return { ...s, hero, hour: gear.hour, cash: Math.max(s.cash, gear.cash), xp: Math.max(s.xp ?? 0, gear.xp ?? 0), armor: Math.max(s.armor, gear.armor), grenades: Math.max(s.grenades, gear.grenades), upgrades: best(s.upgrades, gear.upgrades), ammo: best(s.ammo, gear.ammo), stats: best(s.stats, gear.stats), weapons: [...new Set([...s.weapons, ...gear.weapons])] };
+/** The game of someone who flies in from another region: the same story and everything they own, in a new place. */
+export function landed(gear: SaveData): SaveData {
+  const mission = Math.max(gear.mission, FIRST[REGION]), [x, z] = spot(local(mission)), first = ATHENS && !MAILBOXES.some(m => gear.visited.includes(m.id)) ? ['koukaki'] : []; return { ...gear, mission, region: REGION, x, z, visited: [...gear.visited, ...first], at: undefined };
 }
 /** The parts of a mission that can be started on their own. */
 export const phases = (m: Mission) => m.steps.flatMap((s, step) => (s.do === 'checkpoint' && s.phase ? [{ step, name: s.phase }] : []));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ATHENS, CITY, THESSALONIKI } from '../config.ts';
+import { ATHENS, CITY, FIRST, REGION, STORY, THESSALONIKI } from '../config.ts';
 import { MAILBOXES, RUNWAY, TOWNS, doorstep, runwayDistance, site } from '../world/layout.ts';
 import { clamp } from '../core/math.ts';
 import type { Game } from '../game.ts';
@@ -37,7 +37,7 @@ export class MissionRunner {
   reset() { this.pending = undefined; this.dropItem(); this.active = false; this.step = -1; this.job = null; this.timer = 0; this.markers = []; this.guarded.clear(); this.condition = 100; }
 
   /** Puts the story at mission `i`, waiting at its start marker (or starting immediately). */
-  prepare(i: number) { this.index = i; this.failures = 0; this.active = false; this.step = -1; this.destroyed = 0; if (this.mission && !this.mission.start && !this.hold) this.begin(); }
+  prepare(i: number) { this.index = i; this.game.story = Math.max(this.game.story, FIRST[REGION] + i); this.failures = 0; this.active = false; this.step = -1; this.destroyed = 0; if (this.mission && !this.mission.start && !this.hold) this.begin(); }
   /** Someone who flies in hears nothing of the story until they stand on the ground. */
   hold = false; private pending: SaveData['at'];
   get waiting() { return this.hold && (!!this.pending || (!!this.mission && !this.mission.start)); }
@@ -57,7 +57,7 @@ export class MissionRunner {
     const m = this.mission!; this.step++; this.t = 0; this.wave = 0; this.lineSaid = false; this.ambushed = false; this.seq++; this.markers = [];
     if (this.step >= m.steps.length) {
       this.active = false; this.game.addCash(m.reward); this.game.audio.play('mission', { vol: 0.8 }); this.game.hud.complete(t(m.title), m.reward); this.game.events.emit('missionDone', { id: m.id }); this.prepare(this.index + 1); this.game.save();
-      if (!this.mission) this.game.finished(); return;
+      if (this.game.story >= STORY) this.game.finished(); return;
     }
     this.enter(this.current!);
   }

@@ -5,7 +5,7 @@ import { Combat } from './combat/combat.ts';
 import { Fx } from './combat/fx.ts';
 import { Pickups } from './combat/pickups.ts';
 import { Arsenal } from './combat/weapons.ts';
-import { ATHENS, CITY, HEROES, WAR, atWar, inUniform, type HeroId } from './config.ts';
+import { ATHENS, CITY, HEROES, REGION, WAR, atWar, inUniform, local, regionOf, type HeroId } from './config.ts';
 import type { Assets } from './core/assets.ts';
 import { CameraRig } from './core/camera.ts';
 import { EventBus } from './core/events.ts';
@@ -13,6 +13,7 @@ import type { Input } from './core/input.ts';
 import { DIFFICULTY } from './core/difficulty.ts';
 import { clamp, damp } from './core/math.ts';
 import type { Renderer } from './core/renderer.ts';
+import { passedDoors } from './world/links.ts';
 import { writeSave, type SaveData, type Settings } from './core/save.ts';
 import { ALIENS, AlienSystem, type AlienKind } from './entities/aliens.ts';
 import { Hero } from './entities/hero.ts';
@@ -80,15 +81,17 @@ export class Game {
     this.trial = trial;
     this.scenes.abort(); this.deck.go(null); this.encounters.clear(); this.missions.reset(); this.hud.reset(); this.fx.shake = 0; this.renderer.set('fade', 0); this.world.sky.fill = 0;
     this.aliens.clear(); this.pickups.clear(); this.combat.clear(); this.air.clear(); this.pedestrians.clear(); this.squad.clear(); this.customers.clear(); this.voice.clear(); for (const v of [...this.vehicles.list]) this.vehicles.remove(v); for (const s of [...this.aliens.structures]) s.mesh.removeFromParent(); this.aliens.structures.length = 0;
-    if (this.player.id !== hero) [this.player, this.partner] = [this.partner, this.player]; this.arsenal = new Arsenal(); this.flags = new Set(save?.at?.flags); this.visited = new Set(save?.visited ?? ['hq']); this.cash = save?.cash ?? 0; this.upgrades = { ...save?.upgrades }; this.bond = 0; this.overdrive = 0; this.failing = 0; this.cinematic = false; this.stats = { kills: 0, deliveries: 0, seconds: 0, ...save?.stats };
-    const index = save?.mission ?? 0; this.missions.index = index; if (this.world.harbour) this.world.harbour.boat.visible = index < 13; for (const h of [this.player, this.partner]) h.dress(inUniform(index)); this.career.reset(save?.xp, index); this.applyHealth(); for (const h of [this.player, this.partner]) { h.down = false; h.health = h.maxHealth; h.armor = 0; h.rig.release(); } const depot = site('depot'); this.placeCouple(save?.x ?? depot.x + 9, save?.z ?? depot.z + 29, -Math.PI / 2); this.cam.pitch = -0.1;
+    if (this.player.id !== hero) [this.player, this.partner] = [this.partner, this.player]; this.arsenal = new Arsenal(); this.story = save?.mission ?? 0; const at = regionOf(this.story) === REGION ? save?.at : undefined; this.flags = new Set(at?.flags); this.visited = new Set(save?.visited ?? ['hq']); this.cash = save?.cash ?? 0; this.upgrades = { ...save?.upgrades }; this.bond = 0; this.overdrive = 0; this.failing = 0; this.cinematic = false; this.stats = { kills: 0, deliveries: 0, seconds: 0, ...save?.stats }; for (const id of passedDoors(this.story)) this.stats[`down_${id}`] = 1;
+    const index = local(this.story); this.missions.index = index; if (this.world.harbour) this.world.harbour.boat.visible = index < 13; for (const h of [this.player, this.partner]) h.dress(inUniform(index)); this.career.reset(save?.xp, this.story); this.applyHealth(); for (const h of [this.player, this.partner]) { h.down = false; h.health = h.maxHealth; h.armor = 0; h.rig.release(); } const depot = site('depot'); this.placeCouple(save?.x ?? depot.x + 9, save?.z ?? depot.z + 29, -Math.PI / 2); this.cam.pitch = -0.1;
     this.setInvasion(atWar(index), atWar(index) && index >= WAR.patrols, true); if (save) { this.world.sky.hour = save.hour; this.arsenal.owned = save.weapons as Arsenal['owned']; this.arsenal.reserve = { ...save.ammo }; for (const w of this.arsenal.owned) this.arsenal.loaded[w] = this.combat.specs[w].mag; this.arsenal.grenades = save.grenades; this.arsenal.unarmed = index < WAR.army; if (!this.arsenal.unarmed) this.arsenal.current = this.arsenal.owned.includes('rifle') ? 'rifle' : 'pistol'; this.player.armor = save.armor; }
-    if (index > 0 || !this.missions.mission) this.callVehicle('van'); this.score(this.invaded ? 'dread' : index >= WAR.over ? 'radio_lofi' : 'radio_sunny'); if (CITY) this.score(ATHENS ? 'athens' : 'radio_rebetiko'); this.missions.prepare(index); if (save?.at) this.missions.resume(save.at); this.borders.reset();
+    if (index > 0 || !this.missions.mission) this.callVehicle('van'); this.score(this.invaded ? 'dread' : index >= WAR.over ? 'radio_lofi' : 'radio_sunny'); if (CITY) this.score(ATHENS ? 'athens' : 'radio_rebetiko'); this.missions.prepare(index); if (at) this.missions.resume(at); this.borders.reset();
   }
   trial = false;
+  /** The mission they are at, counted through every region. `missions.index` counts from the first one of this region. */
+  story = 0;
   /** Everything worth keeping. In the air, the place is somewhere below with ground under it. */
   snapshot(): SaveData {
-    const p = this.air.flying ? this.air.refuge : this.player.pos; return { v: 2, hero: this.player.id, mission: this.missions.index, x: p.x, z: p.z, hour: this.world.sky.hour, cash: this.cash, health: this.player.health, armor: this.player.armor, ammo: this.arsenal.reserve, weapons: this.arsenal.owned, grenades: this.arsenal.grenades, upgrades: this.upgrades, visited: [...this.visited], stats: this.stats, savedAt: Date.now(), xp: this.career.xp, at: this.missions.place };
+    const p = this.air.flying ? this.air.refuge : this.player.pos; return { v: 2, hero: this.player.id, mission: this.story, region: REGION, x: p.x, z: p.z, hour: this.world.sky.hour, cash: this.cash, health: this.player.health, armor: this.player.armor, ammo: this.arsenal.reserve, weapons: this.arsenal.owned, grenades: this.arsenal.grenades, upgrades: this.upgrades, visited: [...this.visited], stats: this.stats, savedAt: Date.now(), xp: this.career.xp, at: this.missions.place };
   }
   save(): boolean {
     if (this.trial) return true; const ok = writeSave(this.snapshot());

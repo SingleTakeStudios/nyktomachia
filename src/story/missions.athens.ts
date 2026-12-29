@@ -10,7 +10,7 @@ export const ARRIVE = [-767, 1478] as const;
 /** The foot of the ramp up to the Acropolis, and the middle of the plateau. */
 export const RAMP = [-860, 470] as const;
 
-/** Episode 2. */
+/** The story in Athens. */
 export const ATHENS_MISSIONS: Mission[] = [
   { id: 'a1', title: 'First Stop, Syntagma', brief: 'Two couriers, one van, four million people missing.', reward: 400, steps: [
     { do: 'time', hour: 8.2 }, { do: 'music', song: 'athens' }, { do: 'spawn', vehicle: 'van', at: [ARRIVE[0] + 3, ARRIVE[1] + 4], yaw: 0, tag: 'van' }, { do: 'scene', id: 'athens' }, { do: 'checkpoint' }, { do: 'say', lines: ['a1_lead'] },

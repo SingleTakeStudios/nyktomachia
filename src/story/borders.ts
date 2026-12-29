@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY, REGION, WAR, travelTo, type RegionId } from '../config.ts';
+import { CITY, REGION, WAR, travelTo, type HeroId, type RegionId } from '../config.ts';
 import type { SaveData } from '../core/save.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Game } from '../game.ts';
@@ -13,18 +13,19 @@ import { PlasmaWall } from '../world/plasmaWall.ts';
 
 export const PLACE: Record<RegionId, string> = { island: 'Thalassini', athens: 'Athens', thessaloniki: 'Thessaloniki' };
 /** What crosses from one region to the next while the page reloads. */
-export interface Crossing { from: RegionId; to: RegionId; trial: boolean; gear: SaveData }
+export interface Crossing { /** Null when nobody flies: a game is started from the menu, somewhere else than here. */ from: RegionId | null; to: RegionId; trial: boolean; hero: HeroId; /** Null for a new game. */ gear: SaveData | null; /** A mission of the list, and the step in it. */ pick?: [story: number, step?: number] }
 const KEY = 'nyktomachia.crossing';
 /** The flight this page was loaded for, if any. It is only told once. */
 export function crossing(): Crossing | null {
-  try { const raw = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); const c = raw ? (JSON.parse(raw) as Crossing) : null; return c && c.to === REGION && c.gear?.v === 2 ? c : null; } catch { return null; }
+  try { const raw = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); const c = raw ? (JSON.parse(raw) as Crossing) : null; return c && c.to === REGION && (c.gear?.v === 2 || c.from === null) ? c : null; } catch { return null; }
 }
+export function depart(c: Crossing) { try { sessionStorage.setItem(KEY, JSON.stringify(c)); } catch { /* then the next page opens with its menu */ } travelTo(c.to); }
 const FALL = 11;
 const v = new THREE.Vector3();
 
 /** The plasma wall round the region, the motherships that hold it up, and the flights through its gates. */
 export class Borders {
-  readonly wall: PlasmaWall; readonly fleet: Flotilla; private game: Game; private ships: { mesh: THREE.Object3D; gate: Gate | null }[] = []; private scrape = 0; private told = 0; private falling = -1; private boom = 0; private leaving: { to: RegionId; t: number } | null = null; /** Just flown in: the browser wants a click before it hands over the mouse. */ private fresh = false;
+  readonly wall: PlasmaWall; readonly fleet: Flotilla; private game: Game; private ships: { mesh: THREE.Object3D; gate: Gate | null }[] = []; private scrape = 0; private told = 0; private falling = -1; private boom = 0; private leaving: { to: RegionId; t: number } | null = null; /** Just flown in: the browser wants a click before it hands over the mouse. */ fresh = false;
   constructor(game: Game) {
     this.game = game; this.fleet = new Flotilla(game);
     const all = [...(CITY ? [] : HERE.map(g => ({ ...FAR, gate: g }))), ...HOLDERS.map(h => ({ ...h, gate: null }))]; let model: THREE.Object3D | null = null;
@@ -47,13 +48,13 @@ export class Borders {
   update(dt: number) {
     const g = this.game; this.wall.update(dt); if (this.leaving) { this.leave(dt); return; } if (this.falling >= 0) this.fall(dt); if (this.wall.mesh.visible !== this.up || g.time > this.told + 1) { this.told = g.time; this.show(); } this.fleet.update(dt);
     HERE.forEach((q, i) => { const k = this.wall.open(i), to = this.isOpen(q) ? 1 : 0; if (k !== to) this.wall.setOpen(i, clamp(k + Math.sign(to - k) * dt * 0.16, 0, 1)); }); this.scrape -= dt;
-    const j = g.air.jet; if (!j) return; if (g.input.locked) this.fresh = false; else if (this.fresh && !g.input.usingPad) g.prompt = t('[Left mouse] Click to take the controls'); if (this.up && !g.cinematic) this.meet(j);
+    if (g.input.locked) this.fresh = false; else if (this.fresh && !g.input.usingPad) g.prompt = t('[Left mouse] Click to take the controls'); const j = g.air.jet; if (!j) return; if (this.up && !g.cinematic) this.meet(j);
   }
   /** At the wall: through an open gate, or back. */
   private meet(j: Vehicle) {
     const s = j.s, r = rim(s.x, s.z), g = this.game; if (r.out < -14) return; const gate = gateAt(s.x, s.z);
     if (gate?.to && this.isOpen(gate)) { if (g.missions.active) { this.rebound(j, r); this.say(t('Not now. We have a delivery to make.')); } else if (r.out > 30) this.go(gate.to); return; }
-    this.rebound(j, r); this.say(t(gate && gate.to === null ? 'Beyond this wall lies Xanthi. It opens in the next episode.' : gate ? gate.ship ? 'A small mothership holds this gate shut. Shoot it down.' : 'The mothership holds this wall. It will not open until the ship is gone.' : 'The plasma wall. Nothing gets through.'));
+    this.rebound(j, r); this.say(t(gate && gate.to === null ? 'Beyond this wall lies Xanthi. The way there is not open yet.' : gate ? gate.ship ? 'A small mothership holds this gate shut. Shoot it down.' : 'The mothership holds this wall. It will not open until the ship is gone.' : 'The plasma wall. Nothing gets through.'));
   }
   private talk = -99;
   private say(text: string) { const g = this.game; if (g.time < this.talk + 6) return; this.talk = g.time; g.hud.toast(text, 'bad'); }
@@ -72,7 +73,7 @@ export class Borders {
   private go(to: RegionId) { this.leaving = { to, t: 0 }; this.game.audio.play('launcher', { vol: 0.6 }); }
   private leave(dt: number) {
     const l = this.leaving!, g = this.game; l.t += dt; g.renderer.set('fade', smoothstep(0, 0.9, l.t)); if (l.t < 1 || l.t > 90) return; l.t = 100; g.save();
-    try { sessionStorage.setItem(KEY, JSON.stringify({ from: REGION, to: l.to, trial: g.trial, gear: g.snapshot() } satisfies Crossing)); } catch { /* then the next page opens with its menu */ } g.pauseAudio(); g.input.leaving = true; travelTo(l.to);
+    g.pauseAudio(); g.input.leaving = true; depart({ from: REGION, to: l.to, trial: g.trial, hero: g.player.id, gear: g.snapshot() });
   }
   /** Flies in through the gate that leads back to `from`. */
   arrive(from: RegionId) { const g = this.game, e = entrance(from); g.air.tour(e.x, e.z, e.yaw, CITY ? 330 : 800); this.fresh = true; g.hud.banner(t(PLACE[REGION]), t('Through the wall')); }
