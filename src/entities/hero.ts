@@ -25,7 +25,7 @@ export class Hero implements Foe, Shooter {
   /** Bailed out: falls free, then under a parachute for the last stretch. */
   canopy = false; private chute: THREE.Object3D | null = null;
   private descend(dt: number, ground: number) {
-    if (!this.canopy) return; const up = this.pos.y - ground, open = up < 130; this.vel.y = open ? damp(this.vel.y, -7, 2.4, dt) : Math.max(this.vel.y, -62);
+    if (!this.canopy) return; const up = this.pos.y - ground, open = up < 130; this.vel.y = open ? damp(this.vel.y, -7, 2.4, dt) : Math.max(this.vel.y, -62 - Math.max(0, up - 500) * 0.08); // a long way down goes faster
     if (open && !this.chute) { this.chute = new THREE.Mesh(CHUTE, CHUTE_SKIN); this.rig.root.add(this.chute); this.game.audio.play('throw', { rate: 0.5 }); }
     if (this.grounded || this.down) { this.canopy = false; this.chute?.removeFromParent(); this.chute = null; }
   }
