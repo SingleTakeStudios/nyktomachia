@@ -1,0 +1,26 @@
+# Builds main every night and publishes it as "main" and "latest".
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yml
+    with:
+      publish: true
+      tags: |
+        type=raw,value=main
+        type=raw,value=latest

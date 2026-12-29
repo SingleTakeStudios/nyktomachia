@@ -1,0 +1,13 @@
+// Photographs cutscenes in real time, a frame in the middle of every shot.  Usage: node cutscenes.mjs <outDir> [id ...]
+import { mkdirSync } from 'node:fs';
+import { launch } from './browser.mjs';
+const [out = 'shots', ...only] = process.argv.slice(2), all = [['intro', 0], ['signal', 1], ['arrival', 2], ['recruit', 3], ['training', 3], ['breach', 7], ['landing', 8], ['lift', 8], ['launch', 8], ['shipfall', 8], ['debrief', 8]], jobs = all.filter(([id]) => !only.length || only.includes(id)); mkdirSync(out, { recursive: true }); const b = await launch(); let bad = 0;
+const worker = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) {
+  const [id, m] = j, { page, errors, close } = await b.player('/', { viewport: { width: 960, height: 540 }, settings: { quality: 'medium' } });
+  try { await page.waitForSelector('#s-main.on', { timeout: 45000 }); await page.waitForTimeout(700);
+    await page.evaluate(([id, m]) => { const g = window.__game; window.__start('danae', { v: 2, hero: 'danae', mission: m, x: -290, z: 2440, hour: m === 2 ? 17.4 : 10, cash: 0, health: 100, armor: 0, ammo: { rifle: 200 }, weapons: ['pistol', 'rifle'], grenades: 0, upgrades: {}, visited: ['hq'], stats: {}, savedAt: 1 }); g.missions.active = false; if (id === 'arrival') g.placeCouple(-1138, 362, 0); if (id === 'breach' || m === 8) g.placeCouple(1450, 720, -1.6); if (id === 'debrief') g.flags.add('shipdown'); if (id === 'lift') g.deck.go('inside'); if (id === 'launch') g.deck.go('hull'); void g.playScene(id); }, [id, m]);
+    // steps the scene to the middle of each shot, so the pictures do not depend on how fast this machine draws
+    for (let n = 0; n < 12; n++) { const more = await page.evaluate(async () => { const g = window.__game, s = g.scenes, up = Object.getPrototypeOf(g).update.bind(g); g.update = () => {}; const q = s.queue; if (!q.length) return false; const len = q.length, half = q[0].s * 0.55; while (s.t < half && s.queue.length === len) up(1 / 30); for (let i = 0; i < 4; i++) { up(1 / 1000); await new Promise(r => requestAnimationFrame(r)); } return true; }); if (!more) break;
+      await page.waitForTimeout(250); await page.screenshot({ path: `${out}/${id}-${n}.jpg`, type: 'jpeg', quality: 80 }); await page.evaluate(() => { const g = window.__game, s = g.scenes, up = Object.getPrototypeOf(g).update.bind(g), len = s.queue.length; for (let k = 0; k < 900 && s.queue.length === len; k++) up(1 / 30); }); }
+  } catch (e) { bad++; console.log('FAIL', id, String(e).slice(0, 300)); } if (errors.length) { bad++; console.log(id, [...new Set(errors)].slice(0, 3).join('\n')); } else console.log('ok', id); await close(); } };
+await Promise.all([worker(), worker()]); await b.close(); process.exit(bad ? 1 : 0);

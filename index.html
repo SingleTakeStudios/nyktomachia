@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nyktomachia</title>
+  <meta name="description" content="Two couriers, one Greek island, one alien invasion. A free open-world browser game." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23173a5e'/><path d='M4 12l13 4-13 5z' fill='%23ff7a2f'/><circle cx='20' cy='14' r='7' fill='%23f4efe4'/></svg>" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud">
+    <div id="radar-wrap"><div id="rank"><div id="rank-i"></div><b id="rank-n"></b><span id="rank-l"></span><em id="rank-x"></em><div class="bar"><i id="rank-p"></i></div></div><canvas id="radar" width="300" height="300"></canvas><div id="hpbox"><span id="me-name"></span><div class="bar hp"><i id="hp"></i></div><div class="bar ar"><i id="ar"></i></div></div></div>
+    <div id="mate"><span id="mate-name"></span><div class="bar"><i id="mate-hp"></i></div><div id="bondbox"><b data-t="Bond"></b><div class="bar"><i id="bond"></i></div></div></div>
+    <div id="place"></div>
+    <div id="top"><div id="cash"></div><div id="clock"></div><div id="threat"></div></div>
+    <div id="gun"><span id="gun-name"></span><strong id="gun-ammo"></strong><em id="nades"></em></div>
+    <div id="speed"><strong id="speed-n"></strong><span data-t="km/h"></span><em id="speed-v"></em><div class="bar"><i id="speed-hp"></i></div><div id="nitro"><b data-t="Nitro"></b><div class="bar"><i id="nitro-n"></i></div></div></div>
+    <div id="objective"><p id="obj"></p><p class="meta"><span id="obj-d"></span><span id="cond"></span><strong id="timer"></strong></p></div>
+    <div id="nose"></div><div id="lock"></div>
+    <div id="boss"><span id="boss-n"></span><div class="bar"><i id="boss-hp"></i></div></div>
+    <div id="cross"><i></i><i></i><i></i><i></i><b id="cross-hit"></b></div>
+    <div id="ptr"></div><div id="prompt"></div><div id="warn"></div><div id="hint"></div><div id="toasts"></div>
+    <div id="banner"><h2 id="banner-t"></h2><p id="banner-s"></p></div>
+    <div id="promo"><div id="promo-i"></div><div><span data-t="Promoted"></span><h2 id="promo-n"></h2><p id="promo-t"></p></div></div>
+    <div id="downed"><h2 data-t="You're down"></h2><p id="downed-t"></p></div>
+  </div>
+  <div id="subs"><b id="subs-who"></b><span id="subs-text"></span></div>
+  <div id="card"><h2 id="card-t"></h2><p id="card-s"></p></div>
+  <div id="skip" data-t="Press [E] to skip"></div>
+
+  <section class="screen" id="s-logo"><div class="studio"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="14" y="30" width="92" height="70" rx="4"/><path d="M14 48h92M60 30v70"/><path class="wing" d="M24 24 60 8l36 16"/></svg><h1 id="studio-name"></h1><p data-t="presents"></p></div><div class="load"><i id="load-bar"></i></div><p id="load-text"></p></section>
+
+  <section class="screen" id="s-main"><header class="label"><h1 data-t="Nyktomachia"></h1><h2 data-t="Chapter 1: The Island"></h2><p data-t="The night has come for us."></p></header><nav id="main-nav"></nav><footer id="main-foot"></footer></section>
+  <section class="screen side" id="s-hero"><h2 data-t="Difficulty"></h2><div class="levels" id="levels"></div><p id="level-text"></p><h2 data-t="Who's driving?"></h2><p data-t="Pick one to begin. The other rides along, and [Tab] swaps you any time."></p><div class="heroes" id="heroes"></div><nav><button data-go="main" data-t="Back"></button></nav></section>
+  <section class="screen side" id="s-settings"><h2 data-t="Settings"></h2><form id="settings"></form><nav><button data-act="back" data-t="Done"></button></nav></section>
+  <section class="screen side" id="s-about"><h2 data-t="About"></h2><div class="scroll" id="about"></div><nav><button data-act="back" data-t="Back"></button></nav></section>
+  <section class="screen side" id="s-missions"><h2 data-t="Missions"></h2><p data-t="Pick one to start it right away. Your saved game is not changed."></p><div class="scroll" id="missions"></div><nav><button data-act="back" data-t="Back"></button></nav></section>
+  <section class="screen side dim" id="s-pause"><h2 data-t="Paused"></h2><p id="pause-obj"></p><nav id="pause-nav"></nav></section>
+  <section class="screen dim" id="s-map"><div class="mapbox"><canvas id="bigmap" width="1400" height="1400"></canvas><aside><h2 data-t="Thalassini"></h2><p data-t="Click to set a waypoint. Click it again to clear it."></p><ul><li><i style="background:#4fd6ff"></i><span data-t="You"></span></li><li><i style="background:#ffc83d"></i><span data-t="Objective"></span></li><li><i style="background:#ff4d6d"></i><span data-t="Hostile"></span></li><li><i style="background:#fff"></i><span data-t="Your van"></span></li><li><i class="sq" style="background:#ff7a2f"></i><span data-t="Drop box"></span></li></ul><nav><button data-act="resume" data-t="Close map"></button></nav></aside></div></section>
+  <section class="screen side dim" id="s-shop"><h2 id="shop-name"></h2><p><span data-t="Game saved. You're both patched up."></span> <b id="shop-cash"></b></p><div class="scroll" id="shop"></div><nav><button data-act="resume" data-t="Back to the street"></button></nav></section>
+  <section class="screen dim center" id="s-fail"><h1 class="stamp" id="fail-t"></h1><p id="fail-s"></p><nav><button data-act="retry" data-t="Retry from checkpoint"></button><button data-act="quit" data-t="Quit to menu"></button></nav></section>
+  <section class="screen center" id="s-credits"><div id="credits"></div><nav><button data-act="resume" data-t="Keep exploring the island"></button><button data-act="quit" data-t="Main menu"></button></nav></section>
+  <section class="screen center" id="s-error"><h1 data-t="Can't start"></h1><p id="err"></p></section>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

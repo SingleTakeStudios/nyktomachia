@@ -1,0 +1,35 @@
+# Weekly pull requests for newer packages, base images and GitHub Actions. The Branch and Pull request workflows test each one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # three.js and its types must move together, and any three.js release can break things
+      three:
+        patterns: ["three", "@types/three"]
+      minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns: ["three", "@types/three"]
+        update-types: [minor, patch]
+
+  # Base images in the Dockerfile, pinned to exact versions. For a new major Node version, also change
+  # "engines" in package.json and package-lock.json, node-version in .github/workflows/build.yml and the README.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # nginx's stable releases have an even second number; 1.31 is the development line
+      - dependency-name: nginx
+        versions: [">=1.31, <1.32"]
+
+  # Actions used by the workflows, in one pull request
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

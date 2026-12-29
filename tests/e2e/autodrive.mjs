@@ -1,0 +1,27 @@
+// Measures how well the partner drives: thirteen trips in different places, vehicles and traffic, four at a time, with seeded randomness.
+// Usage: node tests/e2e/autodrive.mjs [trip name or ""] [seed]      Fails if any trip does not arrive or drives badly.
+import { launch } from './browser.mjs';
+const TRIPS = { // from, to, vehicle, start yaw, invaded
+  'HQ to downtown': [[-290, 2460], [300, 2540], 'van', 1.57, 0], 'HQ, facing the wrong way': [[-290, 2460], [300, 2540], 'van', -1.57, 0], 'across the city grid': [[-250, 2150], [850, 2850], 'suv', 0, 0], 'city to Coral Beach': [[-250, 2453], [-2652, 1910], 'van', -1.57, 0],
+  'city to observatory': [[-120, 2150], [-1130, 405], 'van', 3.14, 0], 'mountain road': [[-1130, 420], [-3070, 690], 'pickup', 1.57, 0], 'west coast': [[-2900, 1700], [-2902, -1035], 'coupe', 3.14, 0], 'east coast': [[2650, 460], [900, 2450], 'sport', 0, 0], 'invasion, valley': [[420, 1650], [2650, 350], 'van', 3.14, 1], 'Livadi to Marathi': [[1900, 1810], [3580, -355], 'coupe', 0, 0], 'Skala to Ampelos': [[1650, -3040], [2100, -1060], 'suv', 1.57, 0], 'Kalami to Kampos': [[-1350, 2780], [-2350, 920], 'van', 0, 0], 'motorbike north': [[1180, 760], [1050, -2800], 'bike', 3.14, 1],
+};
+const b = await launch(), rows = [], names = Object.keys(TRIPS).filter(n => !process.argv[2] || n.includes(process.argv[2])); let bad = 0;
+const seed = +(process.argv[3] ?? 7), trip = async ([from, to, kind, yaw, invaded, seed]) => {
+  let q = seed; Math.random = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; }; // same traffic every run
+  const g = window.__game, step = Object.getPrototypeOf(g).update.bind(g); g.update = () => {};
+  window.__start('danae', { v: 2, hero: 'nikos', mission: 9, x: from[0], z: from[1], hour: 11, cash: 0, health: 100, armor: 0, ammo: { rifle: 200 }, weapons: ['pistol', 'rifle'], grenades: 0, upgrades: {}, visited: ['hq'], stats: {}, savedAt: 1 });
+  g.encounters.next = Infinity; /* only the driving is measured */ if (invaded) g.invaded = true; const r = g.world.roads, near = r.nearestPoint(...from), v = g.vehicles.spawn(kind, near.x, near.z, yaw, 'trip'); g.player.enter(v, 'driver'); g.partner.enter(v, 'passenger'); g.swapHero(); g.hud.map.waypoint = to;
+  const m = { crashes: 0, worst: 0, stuck: 0, off: 0, wrong: 0, reverse: 0, jerk: 0, jumps: 0 }; const hits = [], crashed = g.vehicles.crashed.bind(g.vehicles); g.vehicles.crashed = (c, impact) => { if (c === v) { hits.push([Math.round(t), +v.s.x.toFixed(1), +v.s.z.toFixed(1), +impact.toFixed(1), 'shift ' + g.brain.driver.shift.toFixed(1), 'me ' + v.speed.toFixed(1), ...g.vehicles.list.filter(o => o !== v && Math.hypot(o.s.x - v.s.x, o.s.z - v.s.z) < 7).map(o => `${o.spec.id} yaw ${(o.s.yaw - v.s.yaw).toFixed(1)} v ${Math.hypot(o.s.vx, o.s.vz).toFixed(0)}`)]); m.crashes++; m.worst = Math.max(m.worst, impact); } crashed(c, impact); };
+  let t = 0, dist = 0, steer = 0, px = v.s.x, pz = v.s.z, end = null; const log = [], DT = 1 / 30;
+  for (; t < 330; t += DT) {
+    step(DT); const d = Math.hypot(v.s.x - px, v.s.z - pz), sp = v.speed; if (d > 4) { m.jumps++; } else dist += d; px = v.s.x; pz = v.s.z;
+    const n = r.nearestPoint(v.s.x, v.s.z), side = (v.s.x - n.x) * Math.cos(v.s.yaw) - (v.s.z - n.z) * Math.sin(v.s.yaw);
+    if (Math.abs(sp) < 1) m.stuck += DT; if (sp < -0.5) m.reverse += DT; if (n.dist > n.edge.half + 0.5) m.off += DT; if (side > 1.2 && Math.abs(Math.sin(v.s.yaw - n.yaw)) < 0.4) { m.wrong += DT; if (log.at(-1)?.[3] !== 'L') log.push([v.s.x | 0, v.s.z | 0, Math.round(sp), 'L']); } m.jerk += Math.abs(v.input.steer - steer); steer = v.input.steer;
+    if (g.hud.map.waypoint === null) { end ??= t; if (Math.abs(sp) < 0.6 || t > end + 8) break; } if (Math.round(t * 30) % 60 === 0) { log.push([v.s.x | 0, v.s.z | 0, Math.round(sp)]); await new Promise(f => setTimeout(f)); }
+  }
+  const why = end === null || m.crashes > 0 ? JSON.stringify({ driver: { ...g.brain.driver, game: 0, path: 0, car: 0 }, input: v.input, near: g.vehicles.list.filter(o => Math.hypot(o.s.x - v.s.x, o.s.z - v.s.z) < 25).map(o => [o === v ? 'ME' : o.spec.id, +o.s.x.toFixed(1), +o.s.z.toFixed(1), +o.s.yaw.toFixed(2), o.lane ? o.lane.speed.toFixed(1) : 'loose']), hits }) : '';
+  return { why, time: Math.round(end ?? -1), km: +(dist / 1000).toFixed(2), kmh: Math.round((dist / t) * 3.6), ...Object.fromEntries(Object.entries(m).map(([k, x]) => [k, Math.round(x)])), wobble: +(m.jerk / t).toFixed(2), stopped: Math.round(Math.hypot(v.s.x - to[0], v.s.z - to[1])), hp: Math.round((v.health / v.spec.health) * 100), log };
+};
+const worker = async () => { for (let n = names.shift(); n; n = names.shift()) { const { page, errors, close } = await b.player('/', { viewport: { width: 480, height: 270 }, settings: { quality: 'low' } }); try { await page.waitForSelector('#s-main.on', { timeout: 45000 }); await page.waitForTimeout(600); const r = await page.evaluate(trip, [...TRIPS[n], seed]), log = r.log; delete r.log; if (r.why) console.log(n, r.why); delete r.why;
+  const ok = r.time > 0 && r.crashes <= 1 && r.stuck < 12 && r.off < 5 && r.jumps === 0 && r.hp > 80 && !errors.length; if (!ok) bad++; rows.push({ trip: n, ok, ...r }); if (process.argv[2]) console.log(JSON.stringify(log)); if (errors.length) console.log(errors[0]); } catch (e) { bad++; console.log('ERR', n, String(e).slice(0, 300)); } await close(); } };
+await Promise.all([worker(), worker(), worker(), worker()]); console.table(rows); await b.close(); process.exit(bad ? 1 : 0);

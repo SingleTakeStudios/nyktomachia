@@ -1,0 +1,47 @@
+{
+  "name": "nyktomachia",
+  "version": "0.0.0-development",
+  "private": true,
+  "type": "module",
+  "license": "(MIT AND CC-BY-4.0)",
+  "description": "Two couriers, one island, one alien invasion. An open-world browser game built with AI.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/glsl.mjs --test 'tests/unit/*.test.ts'",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "assets:models": "node tools/assets/optimize.mjs",
+    "assets:blender": "blender -b --factory-startup -P tools/blender/build_models.py -- public/models/own && node tools/assets/optimize.mjs own",
+    "assets:voice": "python3 tools/audio/voice.py",
+    "assets:music": "python3 tools/audio/music.py",
+    "assets:elevenlabs": "node tools/audio/elevenlabs.mjs",
+    "test:systems": "node tests/e2e/systems.mjs",
+    "test:autodrive": "node tests/e2e/autodrive.mjs",
+    "test:controls": "npm run build && node tests/e2e/controls.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/saira-stencil-one": "^6.0.1",
+    "@fontsource/sofia-sans-condensed": "^6.0.0",
+    "@fontsource/sofia-sans-extra-condensed": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/three": "^0.188.0",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true
+  }
+}

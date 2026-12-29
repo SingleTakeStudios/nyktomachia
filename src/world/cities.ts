@@ -1,0 +1,7 @@
+/** The cities with a mothership over them: latitude and longitude. The first five are the ones the story visits. */
+export const CITIES: readonly (readonly [name: string, lat: number, lon: number])[] = [
+  ['Athens', 37.98, 23.7], ['Rome', 41.9, 12.5], ['Paris', 48.9, 2.3], ['New York', 40.7, -74], ['Tokyo', 35.7, 139.7],
+  ['London', 52.6, -1.6], ['Madrid', 40.4, -3.7], ['Berlin', 52.5, 13.4], ['Istanbul', 41, 29], ['Moscow', 55.75, 37.6], ['Stockholm', 59.3, 18], ['Kyiv', 50.4, 30.5], ['Cairo', 30, 31.2], ['Algiers', 36.7, 3], ['Lagos', 6.5, 3.4], ['Nairobi', -1.3, 36.8], ['Cape Town', -33.9, 18.4], ['Johannesburg', -26.2, 28], ['Kinshasa', -4.3, 15.3], ['Casablanca', 33.6, -7.6],
+  ['Tehran', 35.7, 51.4], ['Dubai', 25.2, 55.3], ['Riyadh', 24.7, 46.7], ['Karachi', 24.9, 67], ['Delhi', 28.6, 77.2], ['Mumbai', 19, 72.8], ['Dhaka', 23.8, 90.4], ['Bangkok', 13.75, 100.5], ['Singapore', 1.35, 103.8], ['Jakarta', -6.2, 106.8], ['Manila', 14.6, 121], ['Hong Kong', 22.3, 114.2], ['Shanghai', 31.2, 121.5], ['Beijing', 39.9, 116.4], ['Seoul', 37.6, 127], ['Sydney', -33.9, 151.2], ['Melbourne', -37.8, 145],
+  ['Los Angeles', 34, -118.2], ['San Francisco', 38.6, -122.4], ['Chicago', 41.9, -87.6], ['Toronto', 44.6, -79.4], ['Miami', 25.8, -80.2], ['Mexico City', 19.4, -99.1], ['Bogota', 4.7, -74], ['Lima', -12, -77], ['Santiago', -33.4, -70.7], ['Buenos Aires', -34.6, -58.4], ['Sao Paulo', -23.5, -46.6], ['Rio de Janeiro', -21.9, -42.6],
+];

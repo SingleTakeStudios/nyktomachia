@@ -1,0 +1,70 @@
+name: ${SERVICE_NAME:-nyktomachia}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+    compress: "true"
+
+services:
+  nyktomachia:
+    # Published by the GitHub workflows: "latest" is the nightly build of main, vX, vX.Y and vX.Y.Z are releases.
+    image: ghcr.io/singletakestudios/nyktomachia:${NYKTOMACHIA_VERSION:-latest}
+    container_name: ${SERVICE_NAME:-nyktomachia}
+    restart: unless-stopped
+    stop_grace_period: 10s
+    # A static site: nginx runs as its own user (101) and writes only its pid and temporary files.
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: "${TZ:-Europe/Athens}"
+    networks:
+      - nyktomachia
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          # noinspection ComposeUnknownValues
+          cpus: "${NYKTOMACHIA_CPU_LIMIT:-1}"
+          # noinspection ComposeUnknownValues
+          memory: "${NYKTOMACHIA_MEMORY_LIMIT:-256M}"
+          # nginx starts one worker per CPU core of the host
+          # noinspection ComposeUnknownValues
+          pids: ${NYKTOMACHIA_PIDS_LIMIT:-256}
+        reservations:
+          # noinspection ComposeUnknownValues
+          memory: "${NYKTOMACHIA_MEMORY_RESERVATION:-32M}"
+    labels:
+      - "traefik.enable=true"
+      # Router (TLS comes from the websecure entrypoint's wildcard default)
+      - "traefik.http.routers.${SERVICE_NAME:-nyktomachia}.rule=Host(`${DOMAIN:?DOMAIN is required}`)"
+      - "traefik.http.routers.${SERVICE_NAME:-nyktomachia}.entrypoints=websecure"
+      - "traefik.http.routers.${SERVICE_NAME:-nyktomachia}.service=${SERVICE_NAME:-nyktomachia}"
+      - "traefik.http.routers.${SERVICE_NAME:-nyktomachia}.middlewares=${SERVICE_NAME:-nyktomachia}-ipallowlist,strict-path@file"
+      # Middlewares — the defaults allow private networks only (IPv4 and IPv6).
+      # To open the game to everyone: IPV4_ALLOWLIST=0.0.0.0/0 and IPV6_ALLOWLIST=::/0
+      - "traefik.http.middlewares.${SERVICE_NAME:-nyktomachia}-ipallowlist.ipallowlist.sourcerange=${IPV4_ALLOWLIST:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32},${IPV6_ALLOWLIST:-fc00::/7,fe80::/10,::1/128}"
+      # Service
+      - "traefik.http.services.${SERVICE_NAME:-nyktomachia}.loadbalancer.server.port=80"
+
+networks:
+  nyktomachia:
+    name: ${SERVICE_NAME:-nyktomachia}
+    # Dual-stack; Docker picks the address ranges
+    enable_ipv6: true
