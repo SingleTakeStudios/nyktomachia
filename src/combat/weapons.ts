@@ -1,4 +1,5 @@
-export type WeaponId = 'pistol' | 'rifle' | 'shotgun' | 'launcher' | 'arc';
+import { WeaponId } from '../core/enums.ts';
+import weapons from '../config/weapons.json' with { type: 'json' };
 type P3 = readonly [number, number, number];
 /** Where a weapon is held, in its own space (+Z barrel, +Y up): palm points for each hand, magazine, muzzle, and stock end as [y, z]. */
 export interface GunHold { kind: 'long' | 'pistol'; grip: P3; fore: P3; mag: P3; muzzle: P3; butt: readonly [number, number] }
@@ -6,19 +7,14 @@ export interface WeaponSpec {
   id: WeaponId; name: string; model: string; scale: number; turn: number; hold: GunHold;
   damage: number; rate: number; mag: number; maxAmmo: number; spread: number; pellets: number; range: number; auto: boolean; reload: number; recoil: number; sound: string; color: number;
 }
-/** `turn` rotates the source model so its barrel points along +Z. */
-export const WEAPONS: Record<WeaponId, WeaponSpec> = {
-  pistol: { id: 'pistol', name: 'Patrol 9', model: 'gun_pistol', scale: 0.13, turn: -Math.PI / 2, hold: { kind: 'pistol', grip: [0, 0, -0.005], fore: [0.012, -0.02, 0.012], mag: [0, -0.07, -0.01], muzzle: [0, 0.075, 0.19], butt: [0, 0] }, damage: 26, rate: 4.5, mag: 15, maxAmmo: 150, spread: 0.012, pellets: 1, range: 120, auto: false, reload: 1.5, recoil: 0.012, sound: 'pistol', color: 0xffd9a0 },
-  rifle: { id: 'rifle', name: 'Guard AR', model: 'gun_rifle', scale: 0.44, turn: -Math.PI / 2, hold: { kind: 'long', grip: [0, 0.0, -0.1], fore: [0, 0.028, 0.24], mag: [0, -0.06, 0.12], muzzle: [0, 0.137, 0.4], butt: [0.06, -0.39] }, damage: 21, rate: 10, mag: 36, maxAmmo: 324, spread: 0.016, pellets: 1, range: 190, auto: true, reload: 2, recoil: 0.008, sound: 'rifle', color: 0xffcf80 },
-  shotgun: { id: 'shotgun', name: 'Farm Pump', model: 'shotgun', scale: 1, turn: 0, hold: { kind: 'long', grip: [0, 0.012, -0.1], fore: [0, 0.018, 0.33], mag: [0, 0.01, 0.06], muzzle: [0, 0.072, 0.73], butt: [-0.02, -0.42] }, damage: 15, rate: 1.35, mag: 7, maxAmmo: 56, spread: 0.055, pellets: 9, range: 45, auto: false, reload: 2.6, recoil: 0.04, sound: 'shotgun', color: 0xffc070 },
-  launcher: { id: 'launcher', name: 'Loud Parcel', model: 'gun_launcher', scale: 0.5, turn: Math.PI / 2, hold: { kind: 'long', grip: [0, -0.07, -0.19], fore: [0, -0.06, 0.24], mag: [0, -0.1, 0.05], muzzle: [0, 0.042, 0.35], butt: [0.0, -0.3] }, damage: 150, rate: 1.1, mag: 6, maxAmmo: 24, spread: 0.01, pellets: 1, range: 150, auto: false, reload: 2.9, recoil: 0.05, sound: 'launcher', color: 0xff8a30 },
-  arc: { id: 'arc', name: 'Arc Caster', model: 'arcgun', scale: 1, turn: 0, hold: { kind: 'long', grip: [0, -0.07, -0.108], fore: [0, 0, 0.2], mag: [0, -0.02, 0.05], muzzle: [0, 0.07, 0.75], butt: [0.03, -0.4] }, damage: 34, rate: 5.5, mag: 24, maxAmmo: 144, spread: 0.01, pellets: 1, range: 90, auto: true, reload: 1.8, recoil: 0.006, sound: 'arc', color: 0x3df5e6 },
-};
-export const WEAPON_ORDER: WeaponId[] = ['pistol', 'rifle', 'shotgun', 'launcher', 'arc'];
+type WeaponFile = Record<WeaponId, Omit<WeaponSpec, 'id' | 'color'> & { color: string }>;
+/** `turn` rotates the source model so its barrel points along +Z. The file gives it in degrees. */
+export const WEAPONS = Object.fromEntries(Object.entries(weapons as unknown as WeaponFile).map(([id, w]) => [id, { id, ...w, turn: (w.turn * Math.PI) / 180, color: parseInt(w.color.slice(1), 16) }])) as Record<WeaponId, WeaponSpec>;
+export const WEAPON_ORDER: WeaponId[] = [WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Launcher, WeaponId.Arc];
 
 /** Ammo, magazines and cooldowns for one couple; both heroes share the bag. */
 export class Arsenal {
-  owned: WeaponId[] = ['pistol']; current: WeaponId = 'pistol'; grenades = 0; unarmed = true;
+  owned: WeaponId[] = [WeaponId.Pistol]; current: WeaponId = WeaponId.Pistol; grenades = 0; unarmed = true;
   reserve: Record<string, number> = { pistol: 60 }; loaded: Record<string, number> = { pistol: 15 };
   cooldown = 0; reloading = 0;
   get spec() { return WEAPONS[this.current]; }

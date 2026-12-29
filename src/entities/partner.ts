@@ -44,9 +44,16 @@ export class PartnerBrain {
         else if (d < 9) { it.mx = -dx / d; it.mz = -dz / d; } else { it.mx = (dz / d) * this.strafe * 0.7; it.mz = (-dx / d) * this.strafe * 0.7; }
       }
     } else if (!me.vehicle && this.orders === 'follow') this.follow(it, dt);
-    me.equip(g.arsenal.unarmed ? null : WEAPONS.rifle); me.step(dt, it);
+    this.up(dt); me.equip(g.arsenal.unarmed ? null : WEAPONS.rifle); me.step(dt, it);
   }
 
+  /** Follows over the roofs: when the two stand on different levels for a moment, one leap. */
+  private up(dt: number) {
+    const g = this.game, me = g.partner, you = g.player, C = g.world.collision; if (!C.roofs || C.light < 0.3 || g.world.deck || me.vehicle || you.vehicle || me.down || me.leaping || !you.grounded) { if (!me.leaping) this.apart = 0; return; }
+    const d = Math.hypot(you.pos.x - me.pos.x, you.pos.z - me.pos.z), off = Math.abs(you.pos.y - me.pos.y) > 2.2 || (d > 18 && you.pos.y > g.world.height(you.pos.x, you.pos.z) + 3); this.apart = off ? this.apart + dt : 0; if (this.apart < 0.7 || d > 95) return;
+    this.apart = 0; for (const [a, r] of [[2.4, 2], [-2.4, 2], [3.1, 1.6], [0.8, 1.4], [0, 0.3]] as const) { const x = you.pos.x + Math.sin(you.yaw + a) * r, z = you.pos.z + Math.cos(you.yaw + a) * r; if (Math.abs(C.floor(x, z, you.pos.y) - you.pos.y) < 0.8) { me.leap(x, you.pos.y, z); return; } }
+  }
+  private apart = 0;
   private follow(it: ReturnType<typeof idleIntent>, dt: number) {
     const g = this.game, me = g.partner, you = g.player, far = me.pos.distanceTo(you.pos), moving = Math.hypot(you.vel.x, you.vel.z);
     if (you.vehicle) { this.walkTo(it, you.vehicle.s.x, you.vehicle.s.z, 1.5, true, dt); if (far > 60 || (far > 14 && !g.cameraSees(me.pos))) { me.enter(you.vehicle, 'passenger'); return; } }

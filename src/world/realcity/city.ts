@@ -4,8 +4,29 @@ import type { PropSpot } from '../city.ts';
 import type { CollisionWorld } from '../collision.ts';
 import { FLOOR, GROUND_FLOOR, SKIN, plaster, type CityMesh } from './buildings.ts';
 import { cityMap } from './map.ts';
-import { ATHENS } from '../../config.ts';
+import { ANTARCTICA, THEIRS, byCity } from '../../config.ts';
 import { raiseAthens } from '../athens/landmarks.ts';
+import { raiseSerres } from '../serres/landmarks.ts';
+import { raiseXanthi } from '../xanthi/landmarks.ts';
+import { raiseCapital, raiseFactory, raiseHarbour } from '../theirs/landmarks.ts';
+import { raiseCairo } from '../cairo/landmarks.ts';
+import { raiseNairobi } from '../nairobi/landmarks.ts';
+import { raiseCapetown } from '../capetown/landmarks.ts';
+import { raiseParis } from '../paris/landmarks.ts';
+import { raiseLondon } from '../london/landmarks.ts';
+import { raiseNewyork } from '../newyork/landmarks.ts';
+import { raiseSanfrancisco } from '../sanfrancisco/landmarks.ts';
+import { raiseRio } from '../rio/landmarks.ts';
+import { raiseAntarctica } from '../antarctica/landmarks.ts';
+import { raiseSydney } from '../sydney/landmarks.ts';
+import { raiseTokyo } from '../tokyo/landmarks.ts';
+import { raiseShanghai } from '../shanghai/landmarks.ts';
+import { raiseMumbai } from '../mumbai/landmarks.ts';
+import { raiseDubai } from '../dubai/landmarks.ts';
+import { raiseTbilisi } from '../tbilisi/landmarks.ts';
+import { raiseMoscow } from '../moscow/landmarks.ts';
+import { raiseIstanbul } from '../istanbul/landmarks.ts';
+import { frost } from '../snow.ts';
 import { raiseThessaloniki } from '../thessaloniki/landmarks.ts';
 
 const CELL = 64, KEEP = 230;
@@ -18,19 +39,19 @@ export class RealCity {
   private cells = new Map<string, House[]>(); private near = new Map<string, THREE.Mesh | null>(); private material: THREE.MeshStandardMaterial; private range: number; private tiles: { mesh: THREE.Mesh; x: number; z: number }[] = [];
 
   constructor(col: CollisionWorld, mesh: CityMesh, reach: number, balconies: number) {
-    this.range = balconies; this.material = this.skin(); const m = cityMap();
+    this.range = ANTARCTICA || THEIRS ? 0 : balconies; /* huts have none */ this.material = this.skin(); const m = cityMap();
     for (const t of mesh.tiles) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(t.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(t.normal, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(t.color, 4, true)); g.setAttribute('facade', new THREE.BufferAttribute(t.facade, 4)); g.setIndex(new THREE.BufferAttribute(t.index, 1)); g.computeBoundingSphere();
       const o = new THREE.Mesh(g, this.material); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; this.group.add(o); this.tiles.push({ mesh: o, x: t.x, z: t.z });
     }
     for (let i = 0, at = 0; i < m.bld.length / 3; i++) {
-      const n = m.bld[i * 3]!, tall = m.bld[i * 3 + 1]! / 2, base = mesh.base[i]!, p = new Float32Array(n * 2); for (let k = 0; k < n * 2; k++) p[k] = m.corner[at * 2 + k]! / 10; col.addPrism(p, base - 4, base + tall);
+      const n = m.bld[i * 3]!, tall = m.tall[i]!, base = mesh.base[i]!, p = new Float32Array(n * 2); for (let k = 0; k < n * 2; k++) p[k] = m.corner[at * 2 + k]! / 10; col.addPrism(p, base - 4, base + tall);
       if (m.bld[i * 3 + 2] === 0 && tall > 6) { const k = `${Math.floor(p[0]! / CELL)},${Math.floor(p[1]! / CELL)}`, l = this.cells.get(k), h = { corners: at, n, base, tall, seed: (i * 7919) % 997 }; if (l) l.push(h); else this.cells.set(k, [h]); }
       at += n;
     }
     for (let i = 0; i < m.treeKind.length / 2; i++) { const k = m.treeKind[i * 2]!, r = (i * 37) % 100 / 100; this.props.push({ kind: TREE_KINDS[k === 9 ? 1 : k]!, x: m.tree[i * 2]! / 10, z: m.tree[i * 2 + 1]! / 10, yaw: (m.treeKind[i * 2 + 1]! / 255) * 6.2832, scale: k === 9 ? 0.4 + r * 0.16 : k === 6 ? 1 : 0.75 + r * 0.55 }); }
     for (const s of [-1, 1]) { col.addBox(0, s * (m.size / 2 - 14), m.size, 4, 0, -50, 900).fence = true; col.addBox(s * (m.size / 2 - 14), 0, 4, m.size, 0, -50, 900).fence = true; } // the end of the map
-    this.group.add((ATHENS ? raiseAthens : raiseThessaloniki)(col, this.material, this.props)); this.reach = reach;
+    this.group.add(byCity({ athens: raiseAthens, thessaloniki: raiseThessaloniki, serres: raiseSerres, xanthi: raiseXanthi, istanbul: raiseIstanbul, moscow: raiseMoscow, tbilisi: raiseTbilisi, dubai: raiseDubai, mumbai: raiseMumbai, shanghai: raiseShanghai, tokyo: raiseTokyo, sydney: raiseSydney, antarctica: raiseAntarctica, rio: raiseRio, sanfrancisco: raiseSanfrancisco, newyork: raiseNewyork, london: raiseLondon, paris: raiseParis, capetown: raiseCapetown, nairobi: raiseNairobi, cairo: raiseCairo, harbour: raiseHarbour, factory: raiseFactory, capital: raiseCapital })(col, this.material, this.props)); this.reach = reach;
   }
   private reach: number;
 
@@ -63,10 +84,10 @@ export class RealCity {
   }
 
   private skin(): THREE.MeshStandardMaterial {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); m.defines = { ...m.defines, REAL_CITY: '' };
     m.onBeforeCompile = s => {
-      s.uniforms.uNight = this.night; s.uniforms.uPower = this.power;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 facade; varying vec4 vF; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = vec4(facade.xy * .1, facade.zw); vWp = position;');
+      s.uniforms.uNight = this.night; s.uniforms.uPower = this.power; s.uniforms.uSnow = frost;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 facade; varying vec4 vF; varying vec3 vWp; varying float vSky;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = vec4(facade.xy * .1, facade.zw); vWp = position; vSky = normal.y;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + facadePars).replace('#include <color_fragment>', '#include <color_fragment>\n' + facadeReal).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     };
     return m;

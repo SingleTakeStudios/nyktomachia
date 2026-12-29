@@ -1,18 +1,21 @@
+import jet from '../config/jet.json' with { type: 'json' };
 import { CITY } from '../config.ts';
 import { clamp, damp, wrapAngle } from '../core/math.ts';
 import type { VehicleSpec, VehicleState } from './vehiclePhysics.ts';
 
 /** The fighter shares the vehicle interface (seats, damage, HUD) but flies with `stepFlight` instead of driving. */
-export const JET: VehicleSpec = { id: 'jet', name: 'Ikaros Fighter', model: 'jet', scale: 1, bike: false, length: 16, width: 10.4, height: 2.3, wheelbase: 6.2, wheelRadius: 0.33, seatY: 0.75, seatX: 0, seatZ: 3, power: 27, top: 285, grip: 10, health: 900, mass: 8, air: true };
-/** `ceiling` is only for battles. `edge` lies behind the plasma wall, for the time before there is one. Speeds in m/s, heights in metres above the sea. Over the cities the jet is for sightseeing: slow enough to find a street. */
-export const FLIGHT = CITY ? { idle: 48, cruise: 95, fast: 170, boost: 300, hyper: 850, liftOff: 45, ceiling: 2000, edge: 3700 } : { idle: 95, cruise: 175, fast: 285, boost: 430, hyper: 2050, liftOff: 62, ceiling: 2400, edge: 11200 };
+export const JET: VehicleSpec = { id: 'jet', ...jet.jet };
+/** What flies on their world, once somebody there has given it to them. */
+export const FLYER: VehicleSpec = { ...JET, ...jet.flyer };
+/** `ceiling` is only for battles: how far above the mothership they go. `edge` lies behind the plasma wall, for the time before there is one. Speeds in m/s, heights in metres above the sea. Over the cities the jet is for sightseeing: slow enough to find a street. */
+export const FLIGHT = CITY ? jet.speeds.city : jet.speeds.island;
 /** Where the pilot is looking, in world angles, and the levers. */
-export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean; /** The second nitro: many times the speed of sound. */ hyper?: boolean; /** In battle: stay where the enemy is. */ low?: boolean }
+export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean; /** The second nitro: many times the speed of sound. */ hyper?: boolean; /** In battle: no higher than this, where the enemy is. */ low?: number; /** In space there is no ground, but nobody goes lower than this either. */ floor?: number }
 export interface FlightState { speed: number; turn: number; lift: number; /** 0 to 1, for the exhaust flame and the engine sound. */ thrust: number }
 /** Nobody flies higher than this, in metres above the sea. */
-export const TOP = 5000;
+export const TOP = jet.top;
 /** The speed of sound, in m/s. */
-export const MACH = 340;
+export const MACH = jet.mach;
 export const newFlight = (speed = 0): FlightState => ({ speed, turn: 0, lift: 0, thrust: 0 });
 export interface FlightResult { /** Speed into the ground, when it touched harder than a landing. */ crash: number; landed: boolean; tookOff: boolean }
 
@@ -33,8 +36,9 @@ export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput |
   if (input) {
     let aimYaw = input.yaw, aimPitch = clamp(input.pitch, -1.2, 1.2);
     if (Math.hypot(s.x, s.z) > FLIGHT.edge) aimYaw = Math.atan2(-s.x, -s.z); // nothing out there: come round for home
-    if (input.low) { if (s.y > FLIGHT.ceiling) aimPitch = Math.min(aimPitch, -0.15); } else aimPitch = Math.min(aimPitch, Math.atan2(TOP - s.y, f.speed * 1.2)); // levels off at the top, and never noses down
-    if (fast) { // far too fast to look out for hills: stays high, and only dives as steeply as it can pull out of
+    const top = Math.min(input.low ?? TOP, TOP); aimPitch = Math.min(aimPitch, Math.max(Math.atan2(top - s.y, f.speed * 1.2), -0.15)); // levels off at the top, and sinks back gently from above it
+    if (input.floor !== undefined) aimPitch = Math.max(aimPitch, Math.atan2(input.floor - s.y, f.speed * 1.2));
+    if (fast && input.floor === undefined) { // far too fast to look out for hills: stays high, and only dives as steeply as it can pull out of
       let top = Math.max(ground(s.x, s.z), 0); for (let d = 80; d < f.speed * 2.6; d += 80) { const x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d; top = Math.max(top, ground(x, z), roof ? roof(x, z, 9) : 0); }
       aimPitch = Math.max(aimPitch, Math.min(1.1, Math.atan2(top + 90 - s.y, f.speed * 1.5)));
     }

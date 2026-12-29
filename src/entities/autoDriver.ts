@@ -33,17 +33,17 @@ interface Other { s: number; d: number; along: number; long: number; wide: numbe
 
 /** The partner at the wheel: keeps to the right-hand lane, slows for bends, follows or overtakes traffic, and frees itself when stuck. */
 export class AutoDriver {
-  private game: Game; private path: DrivePath | null = null; private plan = -1; private car: Vehicle | null = null; private i = 0; private shift = 0; private lat = 0; private wait = 0; private rude = 0; private stuck = 0; private back = 0; private tries = 0; private calm = 0; private blocked = 0; private squeeze = 0;
+  private game: Game; private path: DrivePath | null = null; private plan = -1; private car: Vehicle | null = null; private i = 0; private shift = 0; private lat = 0; private wait = 0; private rude = 0; private stuck = 0; private back = 0; private tries = 0; private turns = 0; private calm = 0; private blocked = 0; private squeeze = 0;
   constructor(game: Game) { this.game = game; }
 
   drive(v: Vehicle, dt: number) {
     const map = this.game.hud.map, speed = v.speed, sp = Math.abs(speed), s = v.s;
-    if (map.planId !== this.plan || v !== this.car) { this.plan = map.planId; this.car = v; this.path = map.plan.length > 1 ? buildPath(this.leg(map.plan), this.clearance(v)) : null; this.i = 0; this.shift = this.lat = this.stuck = this.back = this.tries = this.blocked = this.squeeze = 0; if (this.path) this.track(v, 1e9); }
+    if (map.planId !== this.plan || v !== this.car) { this.plan = map.planId; this.car = v; this.path = map.plan.length > 1 ? buildPath(this.leg(map.plan), this.clearance(v)) : null; this.i = 0; this.shift = this.lat = this.stuck = this.back = this.tries = this.turns = this.blocked = this.squeeze = 0; if (this.path) this.track(v, 1e9); }
     const p = this.path; if (!p) { v.input = { throttle: sp > 1 ? -Math.sign(speed) * 0.7 : 0, steer: 0, handbrake: sp < 3 }; return; }
     this.track(v, 40); const end = p.x.length - 1, remaining = (end - this.i) * STEP;
     if (remaining < (sp < 1.5 ? 10 : 4) && Math.hypot(p.x[end]! - s.x, p.z[end]! - s.z) < 12) { if (map.waypoint) map.arrive(); v.input = { throttle: sp > 1 ? -Math.sign(speed) * 0.6 : 0, steer: 0, handbrake: sp < 3 }; return; }
 
-    let want = Math.min(p.v[this.i]!, p.v[Math.min(end, this.i + 2)]!); want = Math.min(want, this.traffic(v, p, want, dt));
+    let want = Math.min(p.v[this.i]!, p.v[Math.min(end, this.i + 2)]!); want = Math.min(want, this.traffic(v, p, want, dt), this.game.missions.listening === 'hush' ? 15 : Infinity);
     this.lat += clamp(this.shift - this.lat, -dt * 3.2, dt * 3.2);
     // Pure pursuit: aim at a point ahead on the line and take the arc that reaches it.
     const ahead = 4.5 + sp * 0.42, k = Math.min(end, this.i + Math.round(ahead / STEP)), tx = p.x[k]! + p.dz[k]! * this.lat, tz = p.z[k]! - p.dx[k]! * this.lat, off = wrapAngle(Math.atan2(tx - s.x, tz - s.z) - s.yaw), reach = Math.max(4, Math.hypot(tx - s.x, tz - s.z));
@@ -51,10 +51,10 @@ export class AutoDriver {
     if (Math.abs(off) > 0.5) want = Math.min(want, Math.max(3.6, 13 - Math.abs(off) * 8));
 
     // Stuck against something: back out on the opposite lock, try again, and as a last resort restart on the road.
-    this.stuck = sp < 0.8 && want > 2.5 && this.back <= 0 ? this.stuck + dt : 0; this.calm = sp > 5 ? this.calm + dt : 0; if (this.calm > 5) this.tries = 0;
+    this.stuck = sp < 0.8 && want > 2.5 && this.back <= 0 ? this.stuck + dt : 0; this.calm = sp > 5 ? this.calm + dt : 0; if (this.calm > 5) this.tries = this.turns = 0;
     if (this.blocked > 3.5) { this.blocked = 0; this.squeeze = 7; this.back = 1.1; if (++this.tries > 4) { this.tries = 0; this.back = 0; this.restart(v, p); return; } } // boxed in by something that is not moving: make room, then go round it
-    // Three-point turn: facing the wrong way with the kerb coming up, so back up on the opposite lock.
-    if (Math.abs(off) > 1.1 && this.back <= 0 && speed > 0.5) { const r = this.game.world.roads.nearestPoint(s.x + Math.sin(s.yaw) * (v.spec.length / 2 + speed * 0.35), s.z + Math.cos(s.yaw) * (v.spec.length / 2 + speed * 0.35)); if (r.dist > r.edge.half - 0.8) this.back = 1.5; }
+    // Three-point turn: facing the wrong way with the kerb coming up, so back up on the opposite lock. After the fifth time, over the kerb they go.
+    if (Math.abs(off) > 1.1 && this.back <= 0 && speed > 0.5 && this.turns < 5) { const r = this.game.world.roads.nearestPoint(s.x + Math.sin(s.yaw) * (v.spec.length / 2 + speed * 0.35), s.z + Math.cos(s.yaw) * (v.spec.length / 2 + speed * 0.35)); if (r.dist > r.edge.half - 0.8) { this.back = 1.5; this.turns++; } }
     if (this.stuck > 1.3) { this.stuck = 0; this.back = 1.5 + this.tries * 0.4; if (++this.tries > 3) { this.tries = 0; this.back = 0; this.restart(v, p); return; } }
     if ((this.back -= dt) > 0) { if (this.behind(v)) this.back = 0; v.input = { throttle: -1, steer: -steer, handbrake: false }; return; }
     const gap = want - speed; if (want < 0.4) steer *= 0.5;

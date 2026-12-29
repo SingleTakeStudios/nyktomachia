@@ -1,13 +1,16 @@
+import ranks from '../config/ranks.json' with { type: 'json' };
+import { Region } from './region.ts';
+
 /** Army ranks, one per level, lowest first. */
-export const RANKS = ['Private', 'Lance Corporal', 'Corporal', 'Sergeant', 'Staff Sergeant', 'Master Sergeant', 'Warrant Officer', 'Second Lieutenant', 'First Lieutenant', 'Captain', 'Major', 'Colonel'] as const;
+export const RANKS: readonly string[] = ranks.names;
 export const TOP_LEVEL = RANKS.length;
 /** Added to both heroes with every level after the first. */
-export const PER_LEVEL = { health: 5, damage: 0.03 };
+export const PER_LEVEL = ranks.perLevel;
 /** XP it takes to get from `level` to the next one. */
-export const stepXp = (level: number) => 150 + 110 * (level - 1);
+export const stepXp = (level: number) => ranks.firstStep + ranks.nextStep * (level - 1);
 /** XP for finishing each mission of the story, and what the fights in it are usually worth. */
-export const MISSION_XP = [0, 0, 0, 0, 350, 450, 550, 800, 1200, 300, 500, 600, 900, 1000, 500, 600, 700, 800, 900, 1500, 600, 700, 800, 900, 1000, 2000];
-const FIGHTS = [0, 0, 0, 0, 240, 500, 510, 210, 530, 0, 290, 300, 490, 0, 140, 520, 310, 420, 710, 600, 170, 520, 420, 410, 610, 600];
+export const MISSION_XP: readonly number[] = Region.all.flatMap(r => r.spec.xp);
+const FIGHTS: readonly number[] = Region.all.flatMap(r => r.spec.fights);
 /** The XP of someone who has played the story up to this mission. */
 export const expectedXp = (story: number) => MISSION_XP.slice(0, story).reduce((a, b) => a + b, 0) + FIGHTS.slice(0, story).reduce((a, b) => a + b, 0);
 /** Level reached with this much XP in total, and progress towards the next. */

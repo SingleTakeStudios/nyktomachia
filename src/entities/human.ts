@@ -1,9 +1,10 @@
+import { Grasp, HandPlace, WeaponId } from '../core/enums.ts';
 import * as THREE from 'three';
 import type { Assets } from '../core/assets.ts';
 import { gunModel } from '../combat/gunParts.ts';
-import type { GunHold, WeaponId, WeaponSpec } from '../combat/weapons.ts';
+import type { GunHold, WeaponSpec } from '../combat/weapons.ts';
 import { clamp, damp, smoothstep } from '../core/math.ts';
-import { RELOADS, between, lift, track, type Grasp, type Place } from './reload.ts';
+import { RELOADS, between, lift, track } from './reload.ts';
 import { Rig } from './rig.ts';
 
 export interface GunVisual { object: THREE.Object3D; hold: GunHold; id: WeaponId }
@@ -11,7 +12,7 @@ export interface GunVisual { object: THREE.Object3D; hold: GunHold; id: WeaponId
 export function gunVisual(assets: Assets, spec: WeaponSpec): GunVisual { return { object: gunModel(assets, spec), hold: spec.hold, id: spec.id }; }
 type Side = 'L' | 'R';
 type V3 = THREE.Vector3; type Q4 = THREE.Quaternion;
-const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = v3(1, 0, 0), Y = v3(0, 1, 0), SIDES: readonly Side[] = ['L', 'R'];
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = v3(1, 0, 0), Y = v3(0, 1, 0), Z = v3(0, 0, 1), SIDES: readonly Side[] = ['L', 'R'];
 
 /**
  * Orientation whose axes are (fingers, palm, across): where the fingers point, which way the palm faces, and their cross product.
@@ -34,15 +35,22 @@ const FIST = [0.95, 1.25, 0.75], TRIGGER = [0.35, 0.75, 0.5], THUMB = [0.3, 0.4,
 interface Finger { bone: THREE.Object3D; rest: Q4; axis: V3; digit: number; joint: number }
 
 /** A person. Motion-captured clips supply the body; this class layers weapon handling, seats, parcels, gaze and blinking on top. */
+/** Older people: `grey~` in front of a model's name turns the hair silver. */
+const grey = (name: string, m: THREE.MeshStandardMaterial) => {
+  if (name === 'Clothes') return; const hair = name === 'Hair'; m.customProgramCacheKey = () => `grey-${name}`; // most of the hair is painted on the head: whatever is dark there, but for the eyes
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\nfloat lum = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .97, 1.) * (lum * 1.6 + .2), ${hair ? '1.' : 'smoothstep(.075, .03, lum)'});`); };
+};
+/** How loud the voice that is being heard is right now, set by the game. Without sound the mouth moves by itself. */
+export const lips: { level: () => number | null } = { level: () => null };
 export class Human extends Rig {
   aimPitch = 0; aiming = 0; seated: 'car' | 'bike' | null = null; carrying = false;
   /** Direction of travel relative to facing, so the legs can run sideways while the chest stays on target. */
   legYaw = 0; gaze = 0; /** Half the width of whatever is being carried. */ load = 0.22; reload = -1; speaking = false;
   private gun: GunVisual | null = null; private clean = new Map<THREE.Object3D, Q4>(); private toHand = {} as Record<Side, Q4>; private fingers: Record<Side, Finger[]> = { L: [], R: [] };
-  private kick = 0; private blink = 1 + Math.random() * 3; private lids: { bone: THREE.Object3D; y: V3 }[] = []; private t = Math.random() * 10; private gazeNow = 0; private legNow = 0;
+  private kick = 0; private blink = 1 + Math.random() * 3; private lids: { bone: THREE.Object3D; y: V3 }[] = []; private t = Math.random() * 10; private gazeNow = 0; private lip = 0; private legNow = 0;
 
   constructor(assets: Assets, model: string, sex: 'm' | 'f', scale = 1) {
-    super(assets, model, assets.humanClips(model, sex), scale);
+    const base = model.replace('grey~', ''); super(assets, base, assets.humanClips(base, sex), scale, base === model ? undefined : grey);
     this.root.updateMatrixWorld(true);
     for (const s of SIDES) {
       const w = this.bones[`Wrist${s}`]!, at = (n: string) => this.local(this.bones[n]!), wrist = at(`Wrist${s}`), f = at(`Finger${s}20`).sub(wrist).normalize(), across = at(`Finger${s}10`).sub(at(`Finger${s}40`));
@@ -117,6 +125,20 @@ export class Human extends Rig {
   private rest(x: number, y: number, z: number, fingers: V3, palm: V3, grip: number[], weight: number) {
     for (const s of SIDES) { const k = s === 'L' ? 1 : -1; this.palmAt(s, v3(x * k, y, z), handFrame(v3(fingers.x * k, fingers.y, fingers.z), v3(palm.x * k, palm.y, palm.z)), weight, v3(k * 0.6, -1, -0.2)); this.curl(s, grip, weight); }
   }
+  /** In free fall: how much of the pose is a head-first dive, lying flat on the wind, and hanging in the harness. */
+  readonly aloft = { dive: 0, spread: 0, hang: 0 };
+  /** Fixes something, placed in character space, to the back. */
+  strap(o: THREE.Object3D) { this.root.add(o); this.root.updateMatrixWorld(true); this.bones.Chest!.attach(o); }
+  private soar() {
+    const { dive, spread, hang } = this.aloft, sum = dive + spread + hang; if (sum < 0.02) return; const d = dive / sum, f = spread / sum, h = hang / sum, w = Math.min(1, sum), wind = 1 - h, X3 = (a: number, b: number, c: number) => a * d + b * f + c * h;
+    this.bend('Torso', X, X3(0.05, -0.18, 0.05) * w); this.bend('Chest', X, X3(0.02, -0.16, 0) * w); this.bend('Neck', X, X3(-0.25, -0.25, 0.1) * w); this.bend('Head', X, X3(-0.4, -0.3, 0.15) * w);
+    for (const s of SIDES) {
+      const k = s === 'L' ? 1 : -1, n = Math.sin(this.t * 23 + k) * 0.025 * wind, m = Math.sin(this.t * 17 + k * 2) * 0.05 * wind;
+      this.bend(`UpperLeg${s}`, Z, k * X3(0.05, 0.3, 0.08) * w); this.bend(`UpperLeg${s}`, X, (X3(0.12, 0.2, -0.3) + m) * w); this.bend(`LowerLeg${s}`, X, (X3(0.18, 0.85, 0.45) + m) * w); this.bend(`Foot${s}`, X, X3(0.6, 0.5, 0.35) * w);
+      const hand = v3(k * X3(0.36, 0.66, 0.25), X3(0.88, 1.62, 1.88) + n, X3(-0.3, -0.04, 0.08) + n), out = v3(k * X3(0.2, 0.75, 0.05), X3(-1, 0.65, 1), X3(-0.35, 0.05, 0)), palm = v3(-k * X3(1, 0, 0.1), 0, X3(0, 1, 1));
+      this.palmAt(s, hand, handFrame(out.normalize(), palm.normalize()), w, v3(k * X3(1, 0.7, 1), X3(-0.2, -0.3, -0.3), X3(-0.6, -0.4, 0.1))); this.curl(s, h > 0.5 ? FIST : RELAXED, w);
+    }
+  }
   handrest: 'bars' | 'waist' = 'bars';
   /** Someone leaning out of a car has their legs inside it, where the solid bodywork cannot show them. */
   hideLegs(on: boolean) { for (const s of SIDES) this.bones[`UpperLeg${s}`]?.scale.setScalar(on ? 0.001 : 1); }
@@ -126,6 +148,7 @@ export class Human extends Rig {
     cam.lerp(g.addScaledVector(f, -0.36).addScaledVector(up, 0.2).add(v3(c * 0.13, 0, -s * 0.13)), smoothstep(0, 1, this.aiming) * (1 - lift(this.reload)));
   }
   /** Where this person's eyes are, in world space. */
+  get head(): THREE.Object3D | undefined { return this.bones.Head; }
   eyes(out: V3) { const h = this.bones.Head!; h.getWorldPosition(out); return out.add(v3(0, 0.1, 0.13).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()))); }
 
   private weapon(g: GunVisual, dt: number) {
@@ -169,7 +192,7 @@ export class Human extends Rig {
     const plan = RELOADS[g.id], t = clamp(this.reload, 0, 1), [from, to, k] = between(plan, t), { item, slide, drum } = this.parts, pull = plan.slide ? track(plan.slide, t) * plan.travel! : 0, port = v3(...plan.port), bolt = plan.bolt ?? h0;
     if (slide) slide.position.z = -pull; if (drum) drum.rotation.z = track(plan.drum!, t) * (Math.PI / 3);
     const hip = this.local(this.bones.Hips!).add(v3(0.2, 0.03, 0.1)), fore = g.hold.kind === 'long' && slide ? at([g.hold.fore[0], g.hold.fore[1], g.hold.fore[2] - pull]) : hand.clone(), rest = turn.clone();
-    const spot = (p: Place): [V3, Q4] => p === 'fore' ? [fore, rest] : p === 'belt' ? [hip, POUCH] : p === 'port' ? [at(plan.port), q(GRASP[plan.grasp])] : p === 'out' ? [at([plan.port[0] + plan.out[0], plan.port[1] + plan.out[1], plan.port[2] + plan.out[2]]), q(GRASP[plan.grasp])] : [at([bolt[0], bolt[1], bolt[2] - (p === 'pulled' ? plan.travel ?? 0.07 : 0)]), q(GRASP.over)];
+    const spot = (p: HandPlace): [V3, Q4] => p === HandPlace.Fore ? [fore, rest] : p === HandPlace.Belt ? [hip, POUCH] : p === HandPlace.Port ? [at(plan.port), q(GRASP[plan.grasp])] : p === HandPlace.Out ? [at([plan.port[0] + plan.out[0], plan.port[1] + plan.out[1], plan.port[2] + plan.out[2]]), q(GRASP[plan.grasp])] : [at([bolt[0], bolt[1], bolt[2] - (p === HandPlace.Pulled ? plan.travel ?? 0.07 : 0)]), q(GRASP.over)];
     const [a, qa] = spot(from), [b, qb] = spot(to); hand.copy(a).lerp(b, k); turn.copy(qa).slerp(qb, k);
     if (item) { const held = plan.held.some(([x, y]) => t >= x && t < y); item.visible = held || (!!plan.empty && (t < plan.empty[0] || t >= plan.empty[1])); item.position.set(0, 0, 0); if (held) item.position.copy(hand).applyMatrix4(g.object.matrix.clone().invert()).sub(port); }
     if (this.was < 0 && t > 0.5) this.was = t; // joined halfway: nothing that already happened is replayed
@@ -195,14 +218,15 @@ export class Human extends Rig {
     if ((this.blink -= dt) < -0.16) this.blink = 1.8 + Math.random() * 3.6;
     const shut = this.blink < 0 ? Math.sin((-this.blink / 0.16) * Math.PI) : 0;
     for (const l of this.lids) { l.bone.position.copy(l.y); if (shut > 0) { const p = l.bone.parent!, down = v3(0, -0.0115 * shut, 0).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(p.getWorldQuaternion(new THREE.Quaternion()).invert()); l.bone.position.add(down); } }
-    if (this.speaking) this.bend('Jaw', X, Math.max(0, 0.09 + 0.09 * Math.sin(this.t * 17) * Math.sin(this.t * 6.1) + 0.05 * Math.sin(this.t * 29)));
+    const loud = this.speaking ? lips.level() ?? 0.35 + 0.35 * Math.sin(this.t * 17) * Math.sin(this.t * 6.1) + 0.2 * Math.sin(this.t * 29) : 0; this.lip = damp(this.lip, Math.max(0, loud), 28, dt);
+    if (this.lip > 0.01) this.bend('Jaw', X, this.lip * 0.44);
   }
 
   override update(dt: number) {
     // The mixer skips bones whose animated value did not change, so last frame's procedural bends must be undone first.
     for (const [b, q] of this.clean) b.quaternion.copy(q);
     this.clean.clear(); super.update(dt); this.root.updateMatrixWorld(true);
-    this.legs(dt); if (this.footfall) this.tread(); if (this.seated) this.seat();
+    this.legs(dt); if (this.footfall) this.tread(); if (this.seated) this.seat(); this.soar();
     const armed = this.gun?.object.visible && (this.oneShot <= 0 || this.aiming > 0.3), free = 1 - this.aiming;
     if (this.carrying && free > 0.05) this.rest(this.load + 0.012, 0.99, 0.42, v3(-0.05, -0.35, 1), v3(-1, 0.12, 0), RELAXED, free);
     else if (this.seated === 'bike' && free > 0.05) { if (this.handrest === 'bars') this.rest(0.33, 1.02, 0.52, v3(-0.35, -0.35, 1), v3(0, -1, -0.3), FIST, free); else this.rest(0.17, 0.98, 0.4, v3(-0.5, -0.1, 1), v3(-1, 0, -0.3), RELAXED, free); }

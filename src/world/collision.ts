@@ -4,6 +4,8 @@ export interface Box { x: number; z: number; hw: number; hd: number; cos: number
 export interface Circle { x: number; z: number; r: number; y1: number }
 /** An upright solid with any outline, given as x,z pairs. */
 export interface Prism { p: Float32Array; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
+/** How deep people stand in a flood, and vehicles float in it. */
+const WAIST = 1.05, KEEL = 0.45;
 export interface RayHit { t: number; kind: 'ground' | 'solid' }
 
 const CELL = 40;
@@ -17,7 +19,25 @@ export class CollisionWorld {
   readonly height: (x: number, z: number) => number;
   /** The land itself, without the floors that hang in the air. */
   readonly ground: (x: number, z: number) => number;
-  constructor(height: (x: number, z: number) => number, ground = height) { this.height = height; this.ground = ground; }
+  /** How high the water stands. More than 0 is a flood: people wade in it up to the waist, and vehicles float. */ sea = 0;
+  constructor(height: (x: number, z: number) => number, ground = height) { this.height = (x, z) => { const h = height(x, z); return this.sea > WAIST && h > 0.3 && h < this.sea - WAIST ? this.sea - WAIST : h; }; this.ground = ground; }
+  /** How much of the gravity is gone, from 0 to 1. */ light = 0;
+  /** What things still weigh. */
+  get weight() { return 1 - this.light * 0.72; }
+  /** Whether people can stand on roofs. */ roofs = false;
+  /** What is under the feet of somebody at height `y`: a roof, if there is one just below, or the ground. */
+  floor(x: number, z: number, y: number) {
+    let h = this.height(x, z); if (!this.roofs) return h; const k = key(Math.floor(x / CELL), Math.floor(z / CELL)), top = y + 0.6;
+    for (const b of this.prisms.get(k) ?? []) if (b.y1 > h && b.y1 <= top && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && contains(b.p, x, z)) h = b.y1;
+    for (const b of this.boxes.get(k) ?? []) if (b.y1 > h && b.y1 <= top && !b.fence) { const rx = x - b.x, rz = z - b.z; if (Math.abs(rx * b.cos - rz * b.sin) < b.hw && Math.abs(rx * b.sin + rz * b.cos) < b.hd) h = b.y1; }
+    return h;
+  }
+  /** The roof over a point, or the ground where nothing is built. */
+  perch(x: number, z: number) { return this.roofs ? this.floor(x, z, 1e6) : this.height(x, z); }
+  /** What carries a vehicle: the ground, or the water once it is deep enough. */
+  bed(x: number, z: number) { const h = this.height(x, z); return this.sea > KEEL ? Math.max(h, this.sea - KEEL) : h; }
+  /** Metres of water over the ground. */
+  depth(x: number, z: number) { return Math.max(0, this.sea - this.ground(x, z)); }
 
   addBox(x: number, z: number, w: number, d: number, yaw: number, y0: number, y1: number): Box {
     const b: Box = { x, z, hw: w / 2, hd: d / 2, cos: Math.cos(yaw), sin: Math.sin(yaw), y0, y1 };

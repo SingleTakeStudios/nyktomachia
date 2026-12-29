@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { CAPITAL, FACTORY, THEIRS } from '../config.ts';
+import { MIST } from './mist.ts';
 import { clamp, damp, lerp, smoothstep } from '../core/math.ts';
 import { skyVert, skyFrag } from '../shaders/index.ts';
 
@@ -16,6 +18,8 @@ const KEYS: Key[] = [
   { t: 24, top: C(0x0a1230), hor: C(0x1b2a50), sun: C(0x86a4e8), sunI: 0.75, amb: 0.75 },
 ];
 
+/** The sky of their world: over the harbour, the factory and the capital. */
+const ALIEN = { top: C(FACTORY ? 0x5a2f3c : CAPITAL ? 0x3d3f92 : 0x0a5f78), hor: C(FACTORY ? 0xe08a4a : CAPITAL ? 0xf0c2d8 : 0xf0a58c), sun: C(FACTORY ? 0xffa060 : CAPITAL ? 0xffe2ea : 0xffd9a0) };
 /** Sky dome, sun/moon, fog and ambient light, driven by one clock. `invasion` (0-1) tints everything toward the alien palette. */
 export class Sky {
   readonly dome: THREE.Mesh;
@@ -24,8 +28,14 @@ export class Sky {
   readonly fog = new THREE.FogExp2(0xbfe0f2, 0.00016);
   readonly sunDir = new THREE.Vector3();
   hour = 9; invasion = 0; invasionTarget = 0; night = 0; /** How much of the shell round the sun is built, 0 to 1, and how much of it is in the sky now. */ cage = 0; cageTarget = 0; caged = 0; /** Shade of the mothership overhead, set by the game. */ shade = 0; /** Inside the mothership: its own light, whatever the hour. */ indoors = false; /** Extra soft light on faces during cutscenes. */ fill = 0; running = true;
-  private u = { top: { value: C(0) }, hor: { value: C(0) }, sunCol: { value: C(0) }, sunDir: { value: this.sunDir }, time: { value: 0 }, night: { value: 0 }, inv: { value: 0 }, cage: { value: 0 } };
+  private u = { top: { value: C(0) }, hor: { value: C(0) }, sunCol: { value: C(0) }, sunDir: { value: this.sunDir }, time: { value: 0 }, night: { value: 0 }, inv: { value: 0 }, cage: { value: 0 }, /** How many of the stars are left: 1 is all of them. */ stars: { value: 1 }, /** 1 in space, where there is no air. */ space: { value: 0 }, /** 1 where a second sun follows the first. */ twin: { value: THEIRS ? 1 : 0 }, uMist: { value: MIST }, high: { value: 0 } };
+  /** What the clouds seen from above share with the dome. */
+  get shared() { const { top, hor, sunCol, sunDir, time, night, inv } = this.u; return { top, hor, sunCol, sunDir, time, night, inv }; }
+  /** Height of the camera, in metres: up there the sky turns black and the stars come out. */ altitude = 0;
 
+  /** Out in space: black, with stars all round. */ space = false;
+  get stars() { return this.u.stars.value; }
+  set stars(v: number) { this.u.stars.value = v; }
   constructor(scene: THREE.Scene, shadowSize: number) {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
       uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -62,6 +72,10 @@ export class Sky {
     this.hemi.intensity = lerp(a.amb, b.amb, t) * 1.15 * (1 + this.fill) * (1 + 0.28 * Math.max(g, inv * dark)) * (1 - this.shade * 0.1);
     this.hemi.color.copy(this.u.top.value).lerp(this.u.hor.value, 0.55).lerp(C(0xffffff), 0.35);
     this.fog.color.copy(this.u.hor.value).lerp(this.u.top.value, 0.18);
+    const high = this.u.high.value = smoothstep(4000, 19000, this.altitude);
+    if (THEIRS) { const day = 1 - this.night; this.u.top.value.lerp(ALIEN.top, 0.5 + day * 0.35); this.u.hor.value.lerp(ALIEN.hor, 0.3 + day * 0.5); this.sun.color.lerp(ALIEN.sun, 0.6); this.hemi.color.copy(this.u.top.value).lerp(this.u.hor.value, 0.6).lerp(C(0xffffff), 0.3); this.fog.color.copy(this.u.hor.value).lerp(this.u.top.value, 0.25); }
+    this.u.top.value.lerp(C(0x02030c), high * 0.94); this.u.hor.value.lerp(C(0x1c3a6e), high * 0.3);
+    this.u.space.value = this.space ? 1 : 0; if (this.space) { this.u.top.value.setHex(0x010108); this.u.hor.value.setHex(0x020210); this.u.night.value = this.night = 1; this.sunDir.set(0.75, 0.42, 0.5).normalize(); this.sun.color.setHex(0xffe6cc); this.u.sunCol.value.copy(this.sun.color); this.sun.intensity = 3.2; this.hemi.color.setHex(0x8f86d8); this.hemi.intensity = 0.9 * (1 + this.fill); this.fog.color.setHex(0x05040f); }
     if (this.indoors) { this.sunDir.set(0.25, 1, 0.35).normalize(); this.sun.color.setHex(0xb9c4ff); this.sun.intensity = 1.5; this.hemi.color.setHex(0xa88cf0); this.hemi.intensity = 1.5 * (1 + this.fill); this.fog.color.setHex(0x0a0614); }
     // Snap the shadow frustum to texels so shadows do not shimmer while moving.
     const texel = 190 / this.sun.shadow.mapSize.x * 4;

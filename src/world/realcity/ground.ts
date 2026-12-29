@@ -20,8 +20,8 @@ export function measured(x: number, z: number): number {
 }
 
 /** The quay stands this high above the water; the bed drops away at its foot. */
-export const QUAY = 2.6;
+export const QUAY = 2.6; /** How high the ice of a frozen river is. */ export const ICE = 0.3;
 /** Metres from the coast at a point of the terrain grid, positive on land; null for a city without a sea. */
-const coast = (i: number, j: number, n: number): number | null => { const s = cityMap().shore; return s && s.length === n * n ? (s[j * n + i]! - 128) / 8 : null; };
+const coast = (i: number, j: number, n: number): number | null => { const s = cityMap().shore ?? cityMap().ice; return s && s.length === n * n ? (s[j * n + i]! - 128) / 8 : null; };
 /** Cuts the sea into finished ground, after the streets, so that a road along the water leaves the quay standing. */
-export function shore(h: number, i: number, j: number, n: number): number { const d = coast(i, j, n); return d === null ? h : d >= 0 ? lerp(QUAY, Math.max(h, QUAY), clamp((d - 1.5) / 9, 0, 1)) : d > -2.5 ? lerp(QUAY, -4.5, -d / 2.5) : lerp(-4.5, -26, clamp((-d - 2.5) / 13, 0, 1)); }
+export function shore(h: number, i: number, j: number, n: number): number { const d = coast(i, j, n); return d === null ? h : d >= 0 ? lerp(QUAY, Math.max(h, QUAY), clamp((d - 1.5) / 9, 0, 1)) : cityMap().ice ? lerp(QUAY, ICE, clamp(-d / 2.5, 0, 1)) : d > -2.5 ? lerp(QUAY, -4.5, -d / 2.5) : lerp(-4.5, -26, clamp((-d - 2.5) / 13, 0, 1)); }

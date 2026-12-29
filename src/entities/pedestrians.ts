@@ -1,3 +1,4 @@
+import { THEIRS } from '../config.ts';
 import * as THREE from 'three';
 import { WEAPONS } from '../combat/weapons.ts';
 import { PEDESTRIANS } from '../core/assets.ts';
@@ -59,7 +60,7 @@ export class Pedestrians {
   clear() { for (const p of this.list) p.dispose(); this.list.length = 0; }
   update(dt: number) {
     const g = this.game; if ((this.t -= dt) <= 0) { this.t = 0.35; this.populate(); }
-    for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]!; if (p.pos.distanceTo(g.player.pos) > 130) { p.dispose(); this.list.splice(i, 1); } else p.update(dt); }
+    for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]!; if (p.pos.distanceTo(g.player.pos) > 130) { p.dispose(); this.list.splice(i, 1); } else p.update(dt * g.still.rate(p.pos.x, p.pos.y, p.pos.z)); }
   }
   /** The driver of a borrowed car steps out, cheers the couple on, and joins the fight on foot. */
   handOver(v: Vehicle): Pedestrian {
@@ -70,7 +71,7 @@ export class Pedestrians {
   }
   /** Keeps the roads near the player as busy as they should be. */
   private populate() {
-    const g = this.game, me = g.player.pos, most = CROWD[g.settings.quality], k = g.invaded ? WAR : 1;
+    if (THEIRS) return; const g = this.game, me = g.player.pos, most = CROWD[g.settings.quality], k = g.invaded ? WAR : 1;
     if ((this.scan -= 0.35) <= 0) { // the roads within reach change slowly
       this.scan = 1; this.streets = []; this.lanes = [];
       for (const e of g.world.roads.edges) { if (e.len < 30) continue; const n = e.pts.length, x = (e.pts[0]! + e.pts[n - 2]!) / 2, z = (e.pts[1]! + e.pts[n - 1]!) / 2; if (Math.hypot(x - me.x, z - me.z) < REACH + e.len / 2) (e.urban ? this.streets : this.lanes).push(e); }

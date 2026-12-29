@@ -1,6 +1,7 @@
+import { WeaponId } from '../core/enums.ts';
 // Dev-only character studio (dev-people.html): inspects poses, grips and faces up close. Not part of the production build.
 import * as THREE from 'three';
-import { WEAPONS, type WeaponId } from '../combat/weapons.ts';
+import { WEAPONS } from '../combat/weapons.ts';
 import { Assets } from '../core/assets.ts';
 import { Human, gunVisual } from '../entities/human.ts';
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100), gl = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas')!, antialias: true, preserveDrawingBuffer: true });

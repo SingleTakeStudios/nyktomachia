@@ -1,8 +1,8 @@
 // Real keyboard and mouse events against the production build (run `npm run build` first). Also reports frame rate.
-import { chromium } from 'playwright-core'; import { preview } from 'vite';
+import { chromium } from 'playwright-core'; import { preview } from 'vite'; import { pretendLock } from './browser.mjs';
 const out = process.argv[2], server = await preview({ preview: { port: 0 }, logLevel: 'silent' }), base = server.resolvedUrls.local[0];
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), page = await b.newPage({ viewport: { width: 1600, height: 900 } }), errors = []; let bad = 0;
-page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+await page.addInitScript(pretendLock); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
 const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', n, x); }, G = f => page.evaluate(f), shot = async n => { if (out) await page.screenshot({ path: `${out}/c_${n}.png` }); };
 const fps = () => G(() => new Promise(r => { const d = []; let l = performance.now(), t0 = l; const f = t => { d.push(t - l); l = t; if (t - t0 < 3000) requestAnimationFrame(f); else { d.sort((a, b) => a - b); r(`${Math.round(1000 / (d.reduce((a, b) => a + b) / d.length))} fps, 95th percentile frame ${d[Math.floor(d.length * 0.95)].toFixed(1)} ms`); } }; requestAnimationFrame(f); }));
 const t = Date.now(); await page.goto(base + '?test'); await page.waitForSelector('#s-main.on', { timeout: 45000 }); console.log('menu after', Date.now() - t, 'ms'); await page.waitForTimeout(1300);

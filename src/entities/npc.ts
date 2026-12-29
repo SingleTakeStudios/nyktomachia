@@ -12,9 +12,9 @@ export class Npc implements Foe, Shooter {
   yaw = 0; health = 100; down = false; aiming = false; /** Does not step aside when someone walks into them. */ firm = false; gun: WeaponSpec | null = null; target: Alien | null = null;
   protected readonly game: Game; private wake = 0; private think = Math.random() * 0.4; private burst = 0; private rounds = 0; private loading = 0; private cool = Math.random(); private lag = 0; private frame = Math.floor(Math.random() * 6);
 
-  constructor(game: Game, model: string, x: number, z: number, yaw = 0) {
-    this.game = game; this.model = model; this.yaw = yaw; this.pos.set(x, game.world.height(x, z), z);
-    this.rig = new Human(game.assets, model, this.female ? 'f' : 'm', 0.97 + Math.random() * 0.06); this.rig.cue = n => game.audio.play(n, { at: this.pos, vol: 0.5, range: 22 }); this.rig.footfall = force => { if (!this.down) game.steps.fall(this.pos, { force, gear: this.gun !== null }); }; game.scene.add(this.rig.root);
+  constructor(game: Game, model: string, x: number, z: number, yaw = 0, y?: number) {
+    this.game = game; this.model = model; this.yaw = yaw; this.pos.set(x, y ?? game.world.height(x, z), z);
+    this.rig = new Human(game.assets, model, this.female ? 'f' : 'm', 0.97 + Math.random() * 0.06); this.rig.cue = n => game.audio.play(n, { at: this.pos, vol: 0.5, range: 22 }); this.rig.footfall = force => { if (!this.down) game.steps.fall(this.pos, { force, gear: this.gun !== null }); }; game.scene.add(this.rig.root); game.faces?.veil(this.rig, this.rig.root);
   }
   get female() { return this.model.endsWith('_f'); }
   eye(out = new THREE.Vector3()) { return out.copy(this.pos).setY(this.pos.y + 1.45); }
@@ -23,12 +23,12 @@ export class Npc implements Foe, Shooter {
   /** Falls over, slides, and gets up after `time` seconds. */
   knock(vx: number, vz: number, time: number) { this.down = true; this.aiming = false; this.wake = time; this.vel.set(vx, 0, vz); this.rig.showGun(false); this.rig.release(); this.rig.once('Death', 1.3, 1e9); }
   revive() { this.down = false; this.health = 70; this.vel.set(0, 0, 0); this.rig.release(); this.rig.play('Idle', 0.5); this.rig.showGun(true); }
-  dispose() { this.down = true; this.rig.dispose(); }
+  dispose() { this.down = true; this.game.faces?.forget(this.rig); this.rig.dispose(); }
 
   /** Handles lying on the ground. Returns true while out of action. */
   protected lying(dt: number): boolean {
     if (!this.down) return false;
-    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.vel.multiplyScalar(Math.exp(-3 * dt)); this.pos.y = this.game.world.height(this.pos.x, this.pos.z); this.rig.aiming = 0;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.vel.multiplyScalar(Math.exp(-3 * dt)); this.pos.y = this.game.world.collision.floor(this.pos.x, this.pos.z, this.pos.y); this.rig.aiming = 0;
     if ((this.wake -= dt) <= 0) this.revive();
     return true;
   }
@@ -46,7 +46,7 @@ export class Npc implements Foe, Shooter {
   }
   /** Walks freely with collision, facing the way it goes unless aiming. */
   protected walk(dt: number, mx: number, mz: number, speed: number) {
-    const w = this.game.world; this.vel.x = damp(this.vel.x, mx * speed, 7, dt); this.vel.z = damp(this.vel.z, mz * speed, 7, dt); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; w.collision.resolve(this.pos, 0.36, 1.75); this.pos.y = w.height(this.pos.x, this.pos.z);
+    const w = this.game.world; this.vel.x = damp(this.vel.x, mx * speed, 7, dt); this.vel.z = damp(this.vel.z, mz * speed, 7, dt); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; w.collision.resolve(this.pos, 0.36, 1.75); this.pos.y = w.collision.floor(this.pos.x, this.pos.z, this.pos.y);
     const sp = Math.hypot(this.vel.x, this.vel.z), r = this.rig; if (!this.aiming && sp > 0.3) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), 8, dt);
     const rel = this.aiming && sp > 0.4 ? wrapAngle(Math.atan2(this.vel.x, this.vel.z) - this.yaw) : 0, back = Math.abs(rel) > 1.75; r.legYaw = Math.max(-1.1, Math.min(1.1, back ? wrapAngle(rel + Math.PI) : rel)); this.gait(sp, back ? -1 : 1);
   }

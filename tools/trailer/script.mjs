@@ -23,3 +23,11 @@ export const TITLES = [
   [M + 12.6, M + 18.4, 'dim', dl([['People and their motion', 'Microsoft Rocketbox (MIT)'], ['Creatures, cars, guns and action clips', 'Quaternius (CC0)'], ['Motorcycle', 'Poly by Google, via Poly Pizza (CC BY 3.0), rescaled'], ['Leaves and bark', 'ambientCG, Poly Haven (CC0)'], ['Earth', 'NASA Earth Observatory'], ['Clouds', 'Solar System Scope (CC BY 4.0), greyscale'], ['Software', 'three.js, meshoptimizer, Blender'], ['Fonts', 'Barlow Condensed, Saira Stencil One (OFL)']]), 0.3, 0.3],
   [M + 18.6, M + 21.6, 'dim', '<h2>Danae and Nikos will return.</h2><p>All footage recorded in the game.</p>', 0.3, 0.5],
 ];
+/** Songs: name, from, to, volume, fade in, fade out, where in the song. Hits: effect, when, volume, speed, fade in, fade out. */
+export const NAME = 'Nyktomachia: Trailer', SOUND = {
+  songs: [['menu', 0.4, when('isle') + 0.05, 0.55, 1.5, 0.5], ['radio_sunny', when('isle'), when('crate_front'), 0.6, 0.01, 0.04], ['dread', when('crate_front') + 0.3, when('chora'), 0.75, 1.5, 0.25], ['combat', when('chora'), when('wheel'), 0.62, 0.005, 0.15], ['menu', when('wheel') + 0.3, when('breach0'), 0.4, 1.2, 0.3, 8], ['finale', when('breach0'), when('card#3') + 0.2, 0.66, 0.005, 2.5]],
+  quiet: ['card', 'menu', 'earth'], level: { drill: 0.5, breach1: 1.2, boom: 1.1, wheel: 0.5, wheel_beam: 0.5, crate: 0.6, crate_front: 0.6, handover: 1.2 },
+  sea: [[0, 3.6, 0.35, 0.8, 1.2], [M, 22, 0.16, 1.5, 2.5]], risers: [[when('isle'), 1.4, 0.22], [when('chora'), 2.2, 0.3], [M, 2, 0.35]],
+  hits: [['door', when('danae'), 0.45, 1, 0.005, 0.02], ['door', when('nikos'), 0.45, 1, 0.005, 0.02], ...[['card#2', 0.8], ['chora', 0.6], ['breach1', 0.9], ['menu', 1.15]].map(([k, g]) => ['explosion', when(k), g, 0.45, 0.002, 1.2]), ['mothership', when('arr1'), 0.8, 1, 0.5, 1.5], ['overdrive', when('over') + 0.2, 0.6, 1, 0.002, 0.2]],
+  takes: { v_couriers: 'v_couriers.0', v_nosender: 'v_nosender.3', v_sun: 'v_sun.3', v_army: 'v_army.1', v_island: 'v_island.0', v_title2: 'v_title2.3' },
+};

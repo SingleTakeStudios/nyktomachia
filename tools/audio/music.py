@@ -231,6 +231,24 @@ def rebetiko():  # a taverna on the van's radio
         for b in (8.5, 17.5, 26.5, 35.5): [s.add(rep + b - .5 + j * .125, bouzouki(scale(74, 4 - j), .3, .6), .7, .1, .3) for j in range(4)]
     s.render("radio_rebetiko", room=.9, level=.14)
 
+def carnival():  # Xanthi: a brass band on the roof of a van, G with a Hijaz corner
+    s = Song(120, 16); roots = [43, 43, 38, 43, 48, 43, 38, 43, 43, 43, 44, 43, 48, 44, 38, 43]; third = {43: 4, 38: 4, 48: 4, 44: 4}
+    A = [(0, 67, .5), (.5, 71, .5), (1, 74, .5), (1.5, 71, .5), (2, 74, 1), (3, 76, .5), (3.5, 74, .5), (4, 71, .5), (4.5, 74, .5), (5, 71, .5), (5.5, 67, .5), (6, 71, 1.5), (8, 69, .5), (8.5, 72, .5), (9, 74, .5), (9.5, 72, .5), (10, 69, .5), (10.5, 66, .5), (11, 69, 1), (12, 67, .5), (12.5, 71, .5), (13, 74, .5), (13.5, 79, .5), (14, 74, 1.5)]
+    B = [(0, 74, .75), (.75, 76, .25), (1, 74, .5), (1.5, 71, .5), (2, 68, 1), (3, 71, 1), (4, 72, .25), (4.25, 74, .25), (4.5, 72, .5), (5, 71, .5), (5.5, 68, .5), (6, 67, 1.5), (8, 76, .5), (8.5, 79, .5), (9, 76, .5), (9.5, 72, .5), (10, 75, .5), (10.5, 72, .5), (11, 68, 1), (12, 66, .5), (12.5, 69, .5), (13, 72, .5), (13.5, 74, .5), (14, 67, 1.5)]
+    for i, r in enumerate(roots):
+        b = i * 4
+        for k in range(4): s.add(b + k, brass(r - 12 + (7 if k % 2 else 0), .3, 1.5), 1.25, -.1, .15); [s.add(b + k + .5, brass(r + 12 + n, .14), .42, .45, .25) for n in (0, third[r], 7)]
+        for k, deep in ((0, 1), (.75, 0), (1, 0), (1.5, 1), (2, 1), (2.75, 0), (3, 0), (3.5, 0)): s.add(b + k, darbuka(deep), .7, .3 * (-1) ** int(k * 4), .2)
+        for k in (0, 2): s.add(b + k, kick(), .85, 0, .05)
+        for k in (1, 3): s.add(b + k, snare(), .5, .1, .25)
+        if i % 4 == 3: [s.add(b + 3 + j * .125, snare(), .22 + j * .04, .1, .25) for j in range(8)]
+        if i % 8 == 0: s.add(b, crash_cymbal(), .7, 0, .3)
+    for at, tune in ((0, A), (16, A), (32, B), (48, A)):
+        for b, n, d in tune:
+            s.add(at + b, brass(n, d * s.b * .9), 1.15, -.25, .3)
+            if at: s.add(at + b + .015, brass(n + (3 if n % 12 in (4, 6, 9, 11) else 4) if at == 48 else n - 12, d * s.b * .9), .75, .3, .3)
+    s.render("carnival", room=1.0, level=.15)
+
 # ---- effects ----
 def noise(d): return rng.standard_normal(int(d * SR))
 def mix(parts, dur):
@@ -284,9 +302,8 @@ SFX["step_gear"] = lambda: mix([(0, grit(.14, 7, 2600, 7000)), (.02, np.sin(2 * 
 SFX["step_heavy"] = lambda: np.tanh(mix([(0, sweep(88, 34, .5, 14) * np.exp(-_t(.5) * 9) * 1.6), (0, filt(noise(.3), 340) * np.exp(-_t(.3) * 16) * 3)], .52))
 SFX["land"] = lambda: mix([(0, thud(66, 22, .26) * 1.3), (0, filt(noise(.16), [200, 1400], "band") * np.exp(-_t(.16) * 34) * 1.4), (.03, thud(80, 30) * .7), (.05, brush(.18, [800, 3600], .03, .5) * .5)], .34)
 SFX["roll"] = lambda: mix([(0, brush(.3, [400, 2600], .08, .6)), (.12, thud(70, 24, .24)), (.2, brush(.34, [500, 3200], .1, .6) * .8), (.38, thud(82, 34) * .7)], .6)
-SONGS = dict(menu=menu, radio_sunny=sunny, radio_lofi=lofi, combat=combat, dread=dread, finale=finale, battle=battle, titan=titan, farewell=farewell, stealth=stealth, athens=athens, radio_rebetiko=rebetiko)
-want = sys.argv[1:] or [*SONGS, "sfx"]
-for w in want:
+SONGS = dict(menu=menu, radio_sunny=sunny, radio_lofi=lofi, combat=combat, dread=dread, finale=finale, battle=battle, titan=titan, farewell=farewell, stealth=stealth, athens=athens, radio_rebetiko=rebetiko, carnival=carnival)
+for w in (sys.argv[1:] or [*SONGS, "sfx"]) if __name__ == "__main__" else ():  # tools/trailer/three/score.py borrows the instruments
     if w in SONGS: SONGS[w]()
     elif w == "sfx":
         for n, f in SFX.items(): x = f(); save("sfx", n, x / np.abs(x).max() * .9, "64k")

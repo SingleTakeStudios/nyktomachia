@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import type { StillZones } from '../world/stillness.ts';
 import { particlesVert, particlesFrag } from '../shaders/index.ts';
 
 const MAX = 3000;
-interface P { life: number; max: number; vx: number; vy: number; vz: number; g: number; drag: number; s0: number; s1: number; r: number; gr: number; b: number; a: number }
+interface P { life: number; max: number; vx: number; vy: number; vz: number; g: number; drag: number; s0: number; s1: number; r: number; gr: number; b: number; a: number; /** Goes on where time stands still: the couple's own muzzle smoke. */ free: boolean }
 interface Beam { mesh: THREE.Mesh; life: number; max: number }
 
 /** Pooled particles, tracers, shock rings and flash lights. One draw call for all particles. */
@@ -10,7 +11,7 @@ export class Fx {
   private pos = new Float32Array(MAX * 3); private col = new Float32Array(MAX * 4); private size = new Float32Array(MAX); private parts: (P | null)[] = new Array<P | null>(MAX).fill(null); private head = 0;
   private points: THREE.Points; private geo = new THREE.BufferGeometry(); private beams: Beam[] = []; private rings: { mesh: THREE.Mesh; t: number; r: number }[] = [];
   private light = new THREE.PointLight(0xffaa66, 0, 40, 1.6); private scene: THREE.Scene; private beamGeo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2); private ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
-  shake = 0;
+  shake = 0; /** Where time stands still, sparks and smoke hang in the air. */ still: StillZones | null = null;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -23,10 +24,10 @@ export class Fx {
     this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points, this.light);
   }
   /** `solid` 0 = additive glow, 1 = opaque smoke. */
-  emit(p: THREE.Vector3, v: THREE.Vector3, o: { life: number; s0: number; s1: number; color: THREE.Color | number; solid?: number; g?: number; drag?: number; power?: number }) {
+  emit(p: THREE.Vector3, v: THREE.Vector3, o: { life: number; s0: number; s1: number; color: THREE.Color | number; solid?: number; g?: number; drag?: number; power?: number; free?: boolean }) {
     const i = this.head; this.head = (this.head + 1) % MAX;
     const c = _c.set(o.color), k = o.power ?? 1;
-    this.parts[i] = { life: o.life, max: o.life, vx: v.x, vy: v.y, vz: v.z, g: o.g ?? 0, drag: o.drag ?? 1, s0: o.s0, s1: o.s1, r: c.r * k, gr: c.g * k, b: c.b * k, a: o.solid ?? 0 };
+    this.parts[i] = { life: o.life, max: o.life, vx: v.x, vy: v.y, vz: v.z, g: o.g ?? 0, drag: o.drag ?? 1, s0: o.s0, s1: o.s1, r: c.r * k, gr: c.g * k, b: c.b * k, a: o.solid ?? 0, free: o.free === true };
     this.pos.set([p.x, p.y, p.z], i * 3);
   }
   burst(p: THREE.Vector3, n: number, speed: number, o: Parameters<Fx['emit']>[2]) {
@@ -37,7 +38,7 @@ export class Fx {
     m.position.copy(a); m.lookAt(b); m.scale.set(width, width, a.distanceTo(b)); this.scene.add(m); this.beams.push({ mesh: m, life, max: life });
   }
   flash(p: THREE.Vector3, color: number, power: number) { this.light.position.copy(p); this.light.color.set(color); this.light.intensity = Math.max(this.light.intensity, power); }
-  muzzle(p: THREE.Vector3, dir: THREE.Vector3, color: number) { this.flash(p, color, 26); this.emit(p, _v.copy(dir).multiplyScalar(2), { life: 0.06, s0: 0.5, s1: 0.15, color, power: 5 }); this.emit(p, _v.copy(dir).multiplyScalar(1.5).setY(0.6), { life: 0.5, s0: 0.12, s1: 0.5, color: 0x777777, solid: 0.25, power: 0.25 }); }
+  muzzle(p: THREE.Vector3, dir: THREE.Vector3, color: number) { this.flash(p, color, 26); this.emit(p, _v.copy(dir).multiplyScalar(2), { life: 0.06, s0: 0.5, s1: 0.15, color, power: 5, free: true }); this.emit(p, _v.copy(dir).multiplyScalar(1.5).setY(0.6), { life: 0.5, s0: 0.12, s1: 0.5, color: 0x777777, solid: 0.25, power: 0.25, free: true }); }
   impact(p: THREE.Vector3, solid: boolean) { this.burst(p, 5, 4, { life: 0.35, s0: 0.07, s1: 0.02, color: 0xffc880, power: 3, g: 9 }); this.burst(p, solid ? 3 : 5, 1.4, { life: 0.7, s0: 0.15, s1: 0.7, color: solid ? 0x9a9690 : 0x8a7350, solid: 0.5, power: 0.5, drag: 3 }); }
   gore(p: THREE.Vector3, color: number) { this.burst(p, 9, 4.5, { life: 0.5, s0: 0.16, s1: 0.04, color, power: 1.6, solid: 0.4, g: 11 }); }
   explosion(p: THREE.Vector3, r: number, alien = false) {
@@ -53,10 +54,10 @@ export class Fx {
 
   update(dt: number, viewH: number) {
     ((this.points.material as THREE.ShaderMaterial).uniforms.h!).value = viewH * 0.85;
-    for (let i = 0; i < MAX; i++) {
+    const real = dt; for (let i = 0; i < MAX; i++) {
       const p = this.parts[i];
       if (!p) continue;
-      p.life -= dt;
+      const dt = this.still?.list.length && !p.free ? real * this.still.rate(this.pos[i * 3]!, this.pos[i * 3 + 1]!, this.pos[i * 3 + 2]!) : real; p.life -= dt;
       if (p.life <= 0) { this.parts[i] = null; this.size[i] = 0; this.col[i * 4 + 3] = 0; this.col[i * 4] = this.col[i * 4 + 1] = this.col[i * 4 + 2] = 0; continue; }
       const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k;
       this.pos[i * 3]! += p.vx * dt; this.pos[i * 3 + 1]! += p.vy * dt; this.pos[i * 3 + 2]! += p.vz * dt;

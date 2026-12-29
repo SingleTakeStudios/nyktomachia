@@ -1,0 +1,25 @@
+{
+  "loops": {
+    "menu": 41.74,
+    "radio_sunny": 35.56,
+    "radio_lofi": 36.92,
+    "combat": 27.83,
+    "dread": 64,
+    "finale": 32,
+    "battle": 50.53,
+    "titan": 45.71,
+    "farewell": 61.94,
+    "stealth": 40,
+    "athens": 65.45,
+    "radio_rebetiko": 51.43,
+    "carnival": 32
+  },
+  "stations": [
+    { "song": "", "name": "Radio Meltemi" },
+    { "song": "radio_sunny", "name": "Sunny Side Funk" },
+    { "song": "radio_lofi", "name": "Late Drive" },
+    { "song": "radio_rebetiko", "name": "Old Port Rebetiko" },
+    { "song": "off", "name": "Off" }
+  ],
+  "calm": ["dread", "radio_lofi", "athens", "stealth"]
+}

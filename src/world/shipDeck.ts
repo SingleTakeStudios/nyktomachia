@@ -1,5 +1,7 @@
+import { DeckPlace } from '../core/enums.ts';
 import * as THREE from 'three';
 import type { Game } from '../game.ts';
+import { ANTARCTICA } from '../config.ts';
 import { damp } from '../core/math.ts';
 import { onEarth } from '../story/space.ts';
 import { CITIES } from './cities.ts';
@@ -20,10 +22,9 @@ const CROSS = [[22, 24, 14], [52, 36, 21], [118, 36, 21], [140, 13, 10]] as cons
 const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler();
 
 /** Where in the mothership the couple are: on its hull, or inside it. */
-export type Place = 'hull' | 'inside';
 /** The mothership on foot: the pad on its hull, and inside the entrance hall, reactor hall and vault. Off, it costs nothing. */
 export class ShipDeck {
-  on = false; place: Place | null = null; readonly pad: HullPad; private game: Game; private group = new THREE.Group(); private u = { time: { value: 0 }, alarm: { value: 0 }, power: { value: 1 } }; private field: THREE.Mesh; private gate: Box; private open = 0; private globe = new THREE.Group(); private solids = new Map<string, Circle>(); private spin = 0;
+  on = false; place: DeckPlace | null = null; readonly pad: HullPad; private game: Game; private group = new THREE.Group(); private u = { time: { value: 0 }, alarm: { value: 0 }, power: { value: 1 }, old: { value: ANTARCTICA ? 1 : 0 } }; /** The old ship under the ice has hearts where the others have generators. */ private hearts: THREE.Mesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>[] = []; private field: THREE.Mesh; private gate: Box; private open = 0; private globe = new THREE.Group(); private solids = new Map<string, Circle>(); private spin = 0;
   constructor(game: Game) {
     this.game = game; this.pad = new HullPad(game); const dark: THREE.Matrix4[] = [], lamps: THREE.Matrix4[] = [], col = game.world.collision, y = AT.y;
     const put = (list: THREE.Matrix4[], x: number, h: number, z: number, w: number, t: number, d: number, yaw = 0, tilt = 0) => list.push(new THREE.Matrix4().compose(p.set(x, h, z), q.setFromEuler(e.set(0, yaw, tilt)), s.set(w, t, d)));
@@ -47,6 +48,7 @@ export class ShipDeck {
     for (const [list, mat] of [[dark, skin], [lamps, glow]] as const) { const i = new THREE.InstancedMesh(box, mat, list.length); list.forEach((m, k) => i.setMatrixAt(k, m)); i.receiveShadow = mat === skin; i.frustumCulled = false; this.group.add(i); }
     const force = (w: number, h: number, z: number) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: this.u, vertexShader: forceFieldVert, fragmentShader: forceFieldFrag })); f.position.z = z; this.group.add(f); return f; };
     force(4.1, 4.1, -29.8); this.field = force(7.2, 5.2, 118); this.gate = col.addBox(AT.x, AT.z + 118, 7.4, 2, 0, y - 1, y + 5.2);
+    if (ANTARCTICA) for (const id of BACKUPS) { const [hx, hz] = DECK.backups[id], h = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 3), new THREE.MeshBasicMaterial()); h.position.set(hx - AT.x, 2.1, hz - AT.z); this.hearts.push(h); this.group.add(h); }
     // the plans: every city they hold, over a slab that can be taken
     const wire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(1.05, 18, 12)), new THREE.LineBasicMaterial({ color: new THREE.Color(0.1, 0.5, 0.6), transparent: true, opacity: 0.5 })), pins = new THREE.Points(new THREE.BufferGeometry().setFromPoints(CITIES.map(([, a, b]) => onEarth(a, b).multiplyScalar(1.08))), new THREE.PointsMaterial({ color: new THREE.Color(3, 0.35, 0.3), size: 0.09 })), slab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.58), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2, 2.2) }));
     wire.position.y = pins.position.y = 2.5; slab.position.y = 1.2; slab.rotation.x = 0.25; this.globe.add(wire, pins, slab); this.globe.position.set(0, 0, 155.4); this.group.add(this.globe); this.group.position.set(AT.x, y, AT.z); this.group.visible = false; game.scene.add(this.group);
@@ -61,19 +63,21 @@ export class ShipDeck {
   }
   private get done() { return BACKUPS.every(b => this.game.flags.has(b)); }
   /** Steps in or out. Generators already broken stay broken. */
-  go(place: Place | null) {
-    const g = this.game, col = g.world.collision, on = place === 'inside'; this.place = place; this.on = !!place; this.group.visible = on; g.world.sky.indoors = on; this.pad.set(place === 'hull'); g.world.deck = place === 'hull' ? { x0: PAD.x - PAD.size, x1: PAD.x + PAD.size, z0: PAD.z - PAD.size, z1: PAD.z + PAD.size, y: PAD.y } : on ? { x0: AT.x - 60, x1: AT.x + 60, z0: AT.z - 60, z1: AT.z + 190, y: AT.y } : null;
+  go(place: DeckPlace | null) {
+    const g = this.game, col = g.world.collision, on = place === DeckPlace.Inside; this.place = place; this.on = !!place; this.group.visible = on; g.world.sky.indoors = on; this.pad.set(place === DeckPlace.Hull); g.world.deck = place === DeckPlace.Hull ? { x0: PAD.x - PAD.size, x1: PAD.x + PAD.size, z0: PAD.z - PAD.size, z1: PAD.z + PAD.size, y: PAD.y } : on ? { x0: AT.x - 60, x1: AT.x + 60, z0: AT.z - 60, z1: AT.z + 190, y: AT.y } : null;
     for (const c of this.solids.values()) col.removeCircle(c); this.solids.clear(); for (let i = g.aliens.structures.length - 1; i >= 0; i--) if (g.aliens.structures[i]!.id.startsWith('backup')) { g.aliens.structures[i]!.mesh.removeFromParent(); g.aliens.structures.splice(i, 1); }
-    if (!on) return; this.open = this.done ? 1 : 0; this.latch(); this.u.power.value = this.done ? 0.35 : 1; this.u.alarm.value = g.flags.has('plans') ? 1 : 0;
-    for (const id of BACKUPS) if (!g.flags.has(id)) { const [x, z] = DECK.backups[id], o = g.aliens.addStructure(id, 'generator', x, z, 1000, 5, 8.2); o.mesh.scale.setScalar(2.4); this.solids.set(id, col.addCircle(x, z, 4.4, AT.y + 8)); }
+    if (!on) return; this.open = this.done ? 1 : 0; this.latch(); this.u.power.value = ANTARCTICA ? (this.done ? 1 : 0.16) : this.done ? 0.35 : 1; this.u.alarm.value = g.flags.has('plans') ? 1 : 0;
+    for (const id of ANTARCTICA ? [] : BACKUPS) if (!g.flags.has(id)) { const [x, z] = DECK.backups[id], o = g.aliens.addStructure(id, 'generator', x, z, 1000, 5, 8.2); o.mesh.scale.setScalar(2.4); this.solids.set(id, col.addCircle(x, z, 4.4, AT.y + 8)); }
   }
+  /** Asleep they are cold and still; awake they beat, a little apart. */
+  private beat() { this.hearts.forEach((h, i) => { const on = this.game.flags.has(BACKUPS[i]!), t = this.u.time.value * 1.1 + i * 0.21, k = on ? Math.max(0, Math.sin(t * Math.PI * 2)) ** 6 : 0; h.scale.setScalar(1 + k * 0.16); h.material.color.setRGB(on ? 1.9 + k * 1.6 : 0.1, on ? 0.85 + k * 0.7 : 0.2, on ? 0.3 : 0.28); }); }
   private latch() { const shut = this.open < 0.5; this.gate.y0 = shut ? AT.y - 1 : -999; this.gate.y1 = shut ? AT.y + 5.2 : -998; }
   update(dt: number) {
-    if (this.place !== 'inside') return; const g = this.game; this.u.time.value += dt; this.spin += dt * 0.4; const taken = g.flags.has('plans'); this.u.alarm.value = damp(this.u.alarm.value, taken ? 1 : 0, 3, dt); this.u.power.value = damp(this.u.power.value, this.done ? 0.35 : 1, 2, dt);
+    if (this.place !== DeckPlace.Inside) return; const g = this.game; this.u.time.value += dt; this.spin += dt * 0.4; const taken = g.flags.has('plans'); this.u.alarm.value = damp(this.u.alarm.value, taken ? 1 : 0, 3, dt); this.u.power.value = damp(this.u.power.value, ANTARCTICA ? (this.done ? 1 : 0.16) : this.done ? 0.35 : 1, 2, dt); this.beat();
     for (const [id, c] of this.solids) if (g.flags.has(id)) { g.world.collision.removeCircle(c); this.solids.delete(id); }
     this.open = damp(this.open, this.done ? 1 : 0, 3, dt); this.latch(); this.field.scale.y = Math.max(0.001, 1 - this.open); this.field.visible = this.open < 0.98; this.globe.visible = !taken; for (const c of this.globe.children) if (c instanceof THREE.LineSegments || c instanceof THREE.Points) c.rotation.y = this.spin;
   }
   /** Floor plan, for the radar: rooms by their edges, in world metres. */
-  get plan() { if (this.place === 'hull') return [[PAD.x - 27, PAD.z - 27, 54, 54], [PAD.x - 4.5, PAD.z + 17, 9, 7]] as const; return ROOMS.map(([x0, x1, z0, z1]) => [AT.x + x0, AT.z + z0, x1 - x0, z1 - z0] as const); }
+  get plan() { if (this.place === DeckPlace.Hull) return [[PAD.x - 27, PAD.z - 27, 54, 54], [PAD.x - 4.5, PAD.z + 17, 9, 7]] as const; return ROOMS.map(([x0, x1, z0, z1]) => [AT.x + x0, AT.z + z0, x1 - x0, z1 - z0] as const); }
   static readonly origin = AT;
 }

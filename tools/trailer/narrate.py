@@ -1,6 +1,6 @@
 """New trailer narration, acted by VoxCPM2 in the voice of the synthetic narrator of the game.
-Setup: uv pip install mlx-audio mlx-whisper soundfile scipy "numba>=0.61"   Usage: python narrate.py <project folder> <out dir>"""
-import glob, os, re, subprocess, sys
+Setup: uv pip install mlx-audio mlx-whisper soundfile scipy "numba>=0.61"   Usage: python narrate.py <project folder> <out dir> [lines.json]      lines.json: {"id": ["how to say it", "text"]}"""
+import glob, json, os, re, subprocess, sys
 from difflib import SequenceMatcher
 import numpy as np, soundfile as sf, mlx.core as mx
 from mlx_audio.tts.utils import load
@@ -16,6 +16,7 @@ L={
  "v_title":("grave storyteller, slow, low","Nyktomachia. The night has come for us."),
  "v_title2":("grave storyteller, slow, low","The night has come for us."),
 }
+if len(sys.argv)>3: L={k:tuple(v) for k,v in json.load(open(sys.argv[3])).items()}
 p="mlx-community/VoxCPM2-8bit"
 m=load(p); sr=m.sample_rate; print("loaded",sr,flush=True)
 for k,(note,text) in L.items():

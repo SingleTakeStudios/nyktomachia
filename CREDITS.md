@@ -2,6 +2,16 @@
 
 A shorter version is in the game under **About** and in the end credits. The licence texts that ship with the game are in `public/licenses.txt` (software and fonts) and `public/models/people/LICENSE.txt` (people).
 
+## Inspiration
+
+The story is our own. It is inspired by:
+
+- **GTA IV**: the open world, and the life of a couple in it.
+- **Death Stranding and Death Stranding 2: On the Beach**: the couriers, the isolated cities, the walls we break and the world we reconnect.
+- **Saints Row IV**: the alien attack.
+
+Nothing from these games is used here, and their makers have nothing to do with this one. On the road, Danae, Nikos and the radio also joke about well-known films, series and games. Those lines are our own.
+
 ## People and their animation
 
 | What | Source | Author | Licence | Changes |
@@ -73,16 +83,18 @@ Used in the opening and in the fleet scene. Resized, cropped and converted by `t
 
 **The cloud image requires attribution.** Changes: converted to greyscale WebP.
 
-## Maps of Athens and Thessaloniki
+## Maps of the cities
 
-Downloaded by `tools/maps/fetch.sh` and turned into `public/maps/<city>.map` and `src/world/<city>/places.json` by `tools/maps/build.py`.
+Used for all twenty-one places on the real Earth, from Athens to Cairo. Downloaded by `tools/maps/fetch.sh` and turned into `public/maps/<city>.map` and `src/world/<city>/places.json` by `tools/maps/build.py`.
 
 | Used for | Source | Licence |
 |---|---|---|
 | Streets, buildings, parks and trees | [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Coastlines of the world map | [Natural Earth](https://www.naturalearthdata.com/), 1:10m land | Public domain |
+| Most houses of Xanthi and many in Cairo, where OpenStreetMap has none | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), by Mapzen and partners | [Several open sources, each with its own attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 
-**OpenStreetMap requires attribution, and the four files made from it stay under the ODbL.** Changes: simplified outlines, narrower or wider streets where houses stood in the way, missing heights guessed, extra trees. The monuments are modelled by hand in `src/world/<city>/landmarks.ts`.
+**OpenStreetMap requires attribution, and the files made from it stay under the ODbL. So do Microsoft's footprints.** Changes: simplified outlines, narrower or wider streets where houses stood in the way, missing heights guessed, extra trees. The monuments are modelled by hand in `src/world/<city>/landmarks.ts`. The harbour, the factory and the capital of the last act are on no map: `tools/maps/theirs.py` invents them, and they use none of this data.
 
 ## Leaves and bark on the trees
 
@@ -105,6 +117,7 @@ The tree models are our own. The images on them are arranged and recoloured from
 Licensed under CC BY 4.0, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md). The code is MIT, see [LICENSE](LICENSE).
 
 - **43 models** in `public/models/own/` (fighter jet, alien jet, hangar, van, mothership, spire, beacon, buildings, trees, pickups and more): generated in Blender by `tools/blender/build_models.py` and `tools/blender/trees.py`, written by Claude.
+- **Courier firms** (Pelekanos Express on the island, and one for each of the twenty-one places from Athens to Cairo, from Glafka Express to Sirius Express): invented, with emblems drawn in code by `src/world/livery.ts`.
 - **Voices** in `public/audio/voice/` (English) and `public/audio/voice/el/` (Greek): acted by [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (Apache 2.0) by OpenBMB in the stock voices of [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by hexgrad, both run locally. No real person cloned. The takes were checked with [Whisper](https://github.com/openai/whisper) by OpenAI and [Resemblyzer](https://github.com/resemble-ai/Resemblyzer) by Resemble AI.
 - **Music and sound effects**: composed and synthesised in code by Claude (`tools/audio/music.py`). No samples.
 - **Island, its towns and roads, sky and sea**: generated at load time by the code in `src/world/`.

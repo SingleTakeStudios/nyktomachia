@@ -4,6 +4,7 @@ uniform float time;
 uniform vec4 gates[GATES]; // x, z, half width, how far open
 uniform vec4 hits[RIPPLES];
 #include <nykto_noise>
+#include <nykto_mist>
 
 void main(){
   float dist = distance(cameraPosition, m), y = clamp(m.y / TOP, 0., 1.), hole = 0., frame = 0.;
@@ -33,5 +34,6 @@ void main(){
     c *= 1. - hole;
     c += vec3(1.2, .8, .3) * frame * mix(1., .06, smoothstep(.45, .9, y)) * (.35 + quick * .6);
   }
+  c *= 1. - mistTo(m.y, distance(cameraPosition, m)) * .94;
   gl_FragColor = vec4(c / (1. + max(c.r, max(c.g, c.b)) * .8), 1.);
 }

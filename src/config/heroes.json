@@ -1,0 +1,4 @@
+{
+  "danae": { "name": "Danae", "sex": "f", "model": "hero_f", "army": "hero_army_f", "blurb": "Drives fast, aims faster. Never reads the delivery notes." },
+  "nikos": { "name": "Nikos", "sex": "m", "model": "hero_m", "army": "hero_army_m", "blurb": "Knows every shortcut. Denies the wheel incident." }
+}

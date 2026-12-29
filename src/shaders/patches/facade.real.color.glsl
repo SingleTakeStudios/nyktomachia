@@ -1,4 +1,4 @@
-// Athens and Thessaloniki: apartment blocks with balconies, shutters and awnings over closed shops, old houses, offices, stone and marble.
+// The real cities: apartment blocks with balconies, shutters and awnings over closed shops, old houses, offices, stone and marble.
 {
   float k = vF.z, sd = vF.w;
   vec2 uv = vF.xy;
@@ -93,6 +93,12 @@
     gR = .5;
   } else if (k > 9.5 && k < 10.5) { // awnings
     base *= (.82 + .25 * grime) * mix(1., .72, step(.5, fract(uv.x * 1.6)) * step(.5, hh(vec2(sd, 9.))));
+  } else if (k > 13.5) { // theirs: grown rather than built, in rings, with a light behind some of the scales
+    vec2 c = vec2(uv.x / 1.7 + .5 * mod(floor(uv.y / 1.5), 2.), uv.y / 1.5), id = floor(c), f = fract(c) - .5; float near = 1. - smoothstep(40., 190., dist), r = length(f * vec2(1., 1.08)), cell = smoothstep(.5, .36, r);
+    base *= (.72 + .4 * grime) * mix(1., .62 + .5 * cell, near) * (.92 + .12 * hh(id));
+    float on = step(.80, hh(id + sd * 1.7)) * step(1.6, uv.y), glow = on * mix(.3, smoothstep(.34, .22, r), near), seam = smoothstep(.10, .0, abs(fract(uv.y / 9.) - .5)) * step(.6, hh(vec2(sd, floor(uv.y / 9.))));
+    base = mix(base, vec3(.05, .04, .06), smoothstep(.36, .30, r) * on * near * .8); gR = .55; gM = .12;
+    vec3 lamp = mix(vec3(1., .62, .26), vec3(.35, .95, .88), step(.62, hh(vec2(sd, 4.)))); gE = lamp * (glow * (.25 + .95 * uNight) + seam * .18 * (.4 + uNight)) * (.25 + .75 * uPower);
   } else if (k > 12.5) { // the quay: big worn blocks, green where the water reaches
     vec2 c = vec2(uv.x / 1.8 + .5 * mod(floor(vWp.y / .62), 2.), vWp.y / .62), j = abs(fract(c) - .5);
     base *= (.70 + .4 * grime) * (.9 + .2 * hh(floor(c))) * (1. - .3 * smoothstep(.46, .5, max(j.x, j.y)) * (1. - smoothstep(20., 60., dist)));
@@ -110,6 +116,7 @@
     base = mix(vec3(.80,.74,.62), vec3(.66,.52,.34), smoothstep(.35, .8, grime)) * (.82 + .3 * vnoiseS(vWp.xy * 3.1 + vWp.z * 2.7));
     gR = .62;
   }
+  if (uSnow > .003) base = mix(base, vec3(.68,.73,.80) * (.9 + .16 * grime), smoothstep(.45, .8, vSky) * smoothstep(1. - uSnow, 1.25 - uSnow, .3 + grime * .6) * .93); // roofs and ledges
   diffuseColor.rgb = base;
   gE += diffuseColor.rgb * vec3(1.,.74,.42) * uNight * uPower * .5 * exp(-max(uv.y - 1., 0.) * .2) * step(.5, k) * step(k, 7.5);
 }

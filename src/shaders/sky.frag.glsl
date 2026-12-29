@@ -1,7 +1,8 @@
 varying vec3 d;
 uniform vec3 top, hor, sunCol, sunDir;
-uniform float time, night, inv, cage;
+uniform float time, night, inv, cage, stars, space, twin, high; // high: 0 on the ground, 1 where the air ends
 #include <nykto_noise>
+#include <nykto_mist>
 
 void main(){
   vec3 v = normalize(d);
@@ -9,13 +10,22 @@ void main(){
   vec3 c = mix(hor, top, pow(smoothstep(-.02, .75, y), .62));
   c += sunCol * (pow(s, 6.) * .13 + pow(s, 60.) * .3) * (1. - night * .7) * (1. - cage * .75);
   c += sunCol * smoothstep(.99935, .9996, s) * mix(14., 2.2, night) * (1. - cage * .85);
-  if (v.y > 0.) {
+  if (twin > .5) { // the second sun, smaller and bluer, a little behind the first
+    float t = max(dot(v, normalize(sunDir + vec3(.32, .1, -.22))), 0.);
+    c += vec3(.75, .88, 1.) * (smoothstep(.99982, .9999, t) * 7. + pow(t, 90.) * .2) * (1. - night * .8);
+  }
+  if (space > .5) { // stars all round, and the river of them in the middle
+    vec3 a = abs(v); vec2 q = a.y > a.x && a.y > a.z ? v.xz / a.y : a.x > a.z ? v.yz / a.x + 7. : v.xy / a.z + 13.;
+    vec2 g = q * 120., id = floor(g); float h = h21(id), belt = exp(-pow(dot(v, normalize(vec3(.35, .8, -.48))) * 3.2, 2.));
+    c += step(.985 - belt * .02, h) * smoothstep(.42, .05, length(fract(g) - .5)) * (.4 + 1.6 * fract(h * 917.)) * mix(vec3(.75, .85, 1.), vec3(1., .8, .62), fract(h * 331.));
+    c += belt * (vec3(.16, .10, .26) * vfbm(q * 3.) + vec3(.20, .10, .07) * pow(vfbm(q * 5. + 3.), 3.)) * .8;
+  } else if (v.y > 0.) {
     vec2 st = v.xz / (v.y + .12) * 90.;
     float star = step(.992, h21(floor(st))) * smoothstep(.45, .1, length(fract(st) - .5));
-    c += star * night * smoothstep(.05, .3, v.y) * 1.3;
+    c += star * stars * max(night, high) * smoothstep(.05, .3, v.y) * 1.3;
     vec2 q = v.xz / (v.y + .09) * 1.15 + time * .004;
     float f = vfbm(q + vfbm(q * 1.7) * .7);
-    float cl = smoothstep(.47, .78, f) * smoothstep(.015, .2, v.y);
+    float cl = (1. - smoothstep(0., .12, high)) * smoothstep(.47, .78, f) * smoothstep(.015, .2, v.y);
     float lit = clamp((f - vfbm(q + sunDir.xz * .16 + .01)) * 3.2 + .62, 0., 1.4);
     vec3 cc = mix(hor * .62 + top * .2, sunCol * .55 + hor * .5, lit);
     c = mix(c, cc, cl * mix(.88, .5, night));
@@ -42,5 +52,5 @@ void main(){
       }
     }
   }
-  gl_FragColor = vec4(c, 1.);
+  gl_FragColor = vec4(mix(c, mistCol(mix(hor, top, .18)), mistUp(v.y)), 1.);
 }

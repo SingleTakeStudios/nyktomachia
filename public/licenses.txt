@@ -155,14 +155,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ==============================================================================
 
-Maps of Athens and Thessaloniki  (maps/athens.map, maps/thessaloniki.map)
+Maps of Athens, Thessaloniki, Serres, Xanthi, Istanbul, Moscow, Tbilisi, Dubai, Mumbai, Shanghai, Tokyo, Sydney, Antarctica, Rio de Janeiro, San Francisco, New York, London, Paris, Cape Town, Nairobi and Cairo
+(maps/athens.map, maps/thessaloniki.map, maps/serres.map, maps/xanthi.map, maps/istanbul.map,
+maps/moscow.map, maps/tbilisi.map, maps/dubai.map, maps/mumbai.map, maps/shanghai.map, maps/tokyo.map, maps/sydney.map, maps/antarctica.map, maps/rio.map, maps/sanfrancisco.map, maps/newyork.map, maps/london.map, maps/paris.map, maps/capetown.map, maps/nairobi.map, maps/cairo.map, and the street names in the .streets files)
 
 Contains information from OpenStreetMap, made available under the Open Database
 License (ODbL) 1.0. (c) OpenStreetMap contributors.
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-The files are databases derived from OpenStreetMap and are available under the
+maps/xanthi.map and maps/cairo.map also contain information from Microsoft Global ML Building
+Footprints, made available under the same licence.
+https://github.com/microsoft/GlobalMLBuildingFootprints
+
+maps/harbour.map, maps/factory.map and maps/capital.map are invented and contain no data of others.
+
+The files are databases derived from these sources and are available under the
 same licence. The scripts that make them are in tools/maps/ in the source code.
 
 Heights: Terrain Tiles on AWS, by Mapzen and partners. Sources and attribution:

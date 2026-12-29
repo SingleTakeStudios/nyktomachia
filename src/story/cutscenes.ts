@@ -1,3 +1,4 @@
+import { DeckPlace, HeroId } from '../core/enums.ts';
 import * as THREE from 'three';
 import { CITY, HEROES } from '../config.ts';
 import { SERGEANT, SOLDIERS } from '../core/assets.ts';
@@ -6,22 +7,44 @@ import type { Hero } from '../entities/hero.ts';
 import { RUNWAY, site } from '../world/layout.ts';
 import { PAD } from '../world/hullPad.ts';
 import { DECK, ShipDeck } from '../world/shipDeck.ts';
+import { Downfall } from '../combat/downfall.ts';
 import { SHIP, hullBelow, hullTop } from '../world/mothership.ts';
 import { type Cutscene, type Scenes, type Shot } from './scenes.ts';
+import { AIRFIELD } from './cutscenes.airfield.ts';
 import { JOURNEY } from './cutscenes.athens.ts';
+import { PLAIN } from './cutscenes.serres.ts';
+import { CARNIVAL } from './cutscenes.xanthi.ts';
+import { BOSPHORUS } from './cutscenes.istanbul.ts';
+import { STARLIT } from './cutscenes.cairo.ts';
+import { WAKING } from './cutscenes.nairobi.ts';
+import { WINDLESS } from './cutscenes.capetown.ts';
+import { RENDEZVOUS } from './cutscenes.paris.ts';
+import { OVERHEARD } from './cutscenes.london.ts';
+import { LIDDED } from './cutscenes.newyork.ts';
+import { FARAWAY } from './cutscenes.sanfrancisco.ts';
+import { MASKED } from './cutscenes.rio.ts';
+import { BENEATH } from './cutscenes.antarctica.ts';
+import { ASTRAY } from './cutscenes.sydney.ts';
+import { FORGOTTEN } from './cutscenes.tokyo.ts';
+import { AFLOAT } from './cutscenes.shanghai.ts';
+import { FLOODED } from './cutscenes.mumbai.ts';
+import { DUST } from './cutscenes.dubai.ts';
+import { HOMEWARD } from './cutscenes.finale.ts';
+import { LETTERS } from './cutscenes.tbilisi.ts';
+import { WINTER } from './cutscenes.moscow.ts';
 import { NORTH } from './cutscenes.thessaloniki.ts';
 import { ease, glide, hero, portrait } from './shots.ts';
 import { THALASSINI, onEarth } from './space.ts';
 
-export type SceneId = 'intro' | 'signal' | 'arrival' | 'recruit' | 'training' | 'breach' | 'landing' | 'lift' | 'launch' | 'shipfall' | 'debrief' | keyof typeof JOURNEY | keyof typeof NORTH;
+export type SceneId = 'intro' | 'signal' | 'arrival' | 'recruit' | 'training' | 'breach' | 'landing' | 'lift' | 'launch' | 'shipfall' | 'debrief' | keyof typeof JOURNEY | keyof typeof NORTH | keyof typeof PLAIN | keyof typeof CARNIVAL | keyof typeof BOSPHORUS | keyof typeof WINTER | keyof typeof LETTERS | keyof typeof DUST | keyof typeof FLOODED | keyof typeof AFLOAT | keyof typeof FORGOTTEN | keyof typeof ASTRAY | keyof typeof BENEATH | keyof typeof MASKED | keyof typeof FARAWAY | keyof typeof LIDDED | keyof typeof OVERHEARD | keyof typeof RENDEZVOUS | keyof typeof WINDLESS | keyof typeof WAKING | keyof typeof STARLIT | keyof typeof HOMEWARD | keyof typeof AIRFIELD;
 const LAND = site('landing'), OBS = site('observatory'), DEPOT = site('depot'), FORT = site('fort'), v = new THREE.Vector3(), w = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const BELLY = hullBelow(0) - 20, /** The ships over the cities are smaller, so the camera stays closer. */ K = SHIP.r / 2920;
 
 export const CUTSCENES: Record<SceneId, (s: Scenes) => Cutscene> = {
-  ...JOURNEY, ...NORTH,
+  ...JOURNEY, ...NORTH, ...PLAIN, ...CARNIVAL, ...BOSPHORUS, ...WINTER, ...LETTERS, ...DUST, ...FLOODED, ...AFLOAT, ...FORGOTTEN, ...ASTRAY, ...BENEATH, ...MASKED, ...FARAWAY, ...LIDDED, ...OVERHEARD, ...RENDEZVOUS, ...WINDLESS, ...WAKING, ...STARLIT, ...HOMEWARD, ...AIRFIELD,
   /** From space, through the clouds, over the island, down to the couple. */
   intro(s) {
-    const g = s.game, home = onEarth(THALASSINI.lat, THALASSINI.lon), side = new THREE.Vector3().crossVectors(UP, home).normalize(), gy = g.world.height(DEPOT.x, DEPOT.z + 30), start = { x: g.player.pos.x, z: g.player.pos.z, yaw: g.player.yaw }, danae = hero(s, 'danae'), nikos = hero(s, 'nikos');
+    const g = s.game, home = onEarth(THALASSINI.lat, THALASSINI.lon), side = new THREE.Vector3().crossVectors(UP, home).normalize(), gy = g.world.height(DEPOT.x, DEPOT.z + 30), start = { x: g.player.pos.x, z: g.player.pos.z, yaw: g.player.yaw }, danae = hero(s, HeroId.Danae), nikos = hero(s, HeroId.Nikos);
     const orbit = (dist: number, swing: number, lift: number, look: number, fov = 40) => { v.copy(home).addScaledVector(side, swing).addScaledVector(UP, lift).normalize().multiplyScalar(dist); s.look(v, w.copy(home).multiplyScalar(look), fov); };
     const stand = (h: Hero, x: number, z: number, yaw: number) => h.teleport(x, z, yaw), card = (h: Hero): [string, string] => [HEROES[h.id].name, HEROES[h.id].blurb];
     return { shots: [
@@ -50,11 +73,11 @@ export const CUTSCENES: Record<SceneId, (s: Scenes) => Cutscene> = {
   arrival(s) {
     const g = s.game, me = g.player, base = new THREE.Vector3(OBS.x + 12, g.world.height(OBS.x + 12, OBS.z + 32), OBS.z + 32), toShip = new THREE.Vector3(LAND.x - OBS.x, 0, LAND.z - OBS.z).normalize();
     return { shots: [
-      { s: 4.5, begin: () => { g.setInvasion(true, false); g.war.set(false); s.beam.visible = false; s.ship.position.y = 4200; g.audio.play('mothership', { vol: 1.3 }); g.score('dread'); g.partner.teleport(me.pos.x + 1.4, me.pos.z + 0.6); me.yaw = g.partner.yaw = Math.atan2(toShip.x, toShip.z); },
+      { s: 4.5, begin: () => { g.setInvasion(true, false); g.war.set(false); s.beam.visible = false; s.ship.position.y = SHIP.y + 9000; g.audio.play('mothership', { vol: 1.3 }); g.score('dread'); g.partner.teleport(me.pos.x + 1.4, me.pos.z + 0.6); me.yaw = g.partner.yaw = Math.atan2(toShip.x, toShip.z); },
         run: t => { g.fx.shake = 0.35 * t; const e = me.pos; s.look(v.set(e.x + toShip.x * (3.4 - t * 0.7), e.y + 1.5, e.z + toShip.z * (3.4 - t * 0.7)), w.set(e.x + 0.6, e.y + 1.55 + t * 0.1, e.z + 0.3), 56); } },
-      { s: 8.5, run: t => { s.ship.position.y = lerp(4200, 1750, ease(t)); g.fx.shake = 0.25 + t * 0.35; s.look(v.copy(base).addScaledVector(toShip, -9).add(new THREE.Vector3(0, 2.2 + t, 0)), w.copy(base).addScaledVector(toShip, 600).add(new THREE.Vector3(0, lerp(620, 330, ease(t)), 0)), 72); } },
-      { s: 7, begin: () => { s.haze(0.34); }, run: t => { s.ship.position.y = lerp(1750, SHIP.y, ease(t)); s.look(v.set(-4300 + t * 500, 2050 - t * 300, 7300 - t * 700), w.set(500, 620, 300), 52); g.world.prewarmAt(v); } }, // half the island goes under it
-      { s: 5, begin: () => { s.haze(0.7); s.ship.position.y = SHIP.y; s.beam.visible = true; g.audio.play('beam', { vol: 0.9 }); g.fx.shake = 1; }, run: t => { const a = 2.3 + t * 0.25, r = 1500; s.look(v.set(LAND.x + Math.cos(a) * r, 250, LAND.z + Math.sin(a) * r), w.set(LAND.x, 560, LAND.z), 66); g.world.prewarmAt(v); g.renderer.set('fade', smoothstep(0.88, 1, t)); } },
+      { s: 8.5, run: t => { s.ship.position.y = lerp(SHIP.y + 9000, SHIP.y + 2500, ease(t)); g.fx.shake = 0.25 + t * 0.35; s.look(v.copy(base).addScaledVector(toShip, -9).add(new THREE.Vector3(0, 2.2 + t, 0)), w.set(LAND.x, base.y + (s.ship.position.y - base.y) * lerp(0.1, 1, ease(Math.min(1, t * 2.2))), LAND.z), lerp(62, 40, ease(t))); } },
+      { s: 7, begin: () => { s.haze(0.34); }, run: t => { s.ship.position.y = lerp(SHIP.y + 2500, SHIP.y, ease(t)); s.look(v.set(LAND.x - 7200 + t * 900, SHIP.y + 3600 - t * 900, LAND.z + 7600 - t * 900), w.set(LAND.x, SHIP.y - 900, LAND.z), 52); g.world.prewarmAt(v); } }, // half the island goes under it
+      { s: 5, begin: () => { s.haze(0.7); s.ship.position.y = SHIP.y; s.beam.visible = true; g.audio.play('beam', { vol: 0.9 }); g.fx.shake = 1; }, run: t => { const a = 2.3 + t * 0.25, r = 3800; s.look(v.set(LAND.x + Math.cos(a) * r, 250, LAND.z + Math.sin(a) * r), w.set(LAND.x, lerp(900, 7200, ease(Math.min(1, t * 1.5))), LAND.z), 66); g.world.prewarmAt(v); g.renderer.set('fade', smoothstep(0.88, 1, t)); } },
       { s: 0.6, begin: () => s.haze(1), run: t => { s.ship.position.y = SHIP.y; g.renderer.set('fade', 1 - t); g.cam.yaw = me.yaw; } },
     ] };
   },
@@ -97,9 +120,9 @@ export const CUTSCENES: Record<SceneId, (s: Scenes) => Cutscene> = {
   breach(s) {
     const g = s.game, gy = g.world.height(LAND.x, LAND.z), crate = g.assets.model('beacon'), swarm: THREE.Object3D[] = []; let next = 0; crate.scale.setScalar(2.4);
     return { shots: [
-      { s: 4.5, begin: () => { g.aliens.clear(); g.squad.clear(); g.scene.add(crate); g.audio.play('beam'); }, run: t => { crate.position.set(LAND.x, gy + 2 + t * t * 620, LAND.z); crate.rotation.y = t * 9; s.look(v.set(LAND.x + 58, gy + 4, LAND.z + 46), w.set(LAND.x, gy + 6 + t * t * 580, LAND.z), 60); } },
-      { s: 6, say: 'br_1', begin: () => { crate.removeFromParent(); s.beam.visible = false; g.fx.explosion(v.set(LAND.x, BELLY, LAND.z).clone(), 420, true); g.fx.explosion(v.clone(), 220); g.audio.play('explosion', { vol: 1.3, rate: 0.5 }); next = 0; }, run: (t, dt) => { const a = 0.7 + t * 0.1; s.look(v.set(LAND.x + Math.cos(a) * 1900, 260, LAND.z + Math.sin(a) * 1900), w.set(LAND.x, 760, LAND.z), 62); g.world.prewarmAt(v); s.ship.rotation.z = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.02; if ((next -= dt) < 0 && dt && t < 0.6) { next = 0.3; const p = w.set(LAND.x + (Math.random() - 0.5) * 1700, BELLY + 60, LAND.z + (Math.random() - 0.5) * 1700).clone(); g.fx.explosion(p, 90 + Math.random() * 130, true); g.audio.play('explosion', { vol: 0.5, gap: 0.2, rate: 0.7 }); } } },
-      { s: 5.5, say: 'br_2', begin: () => { s.ship.rotation.z = 0; for (let i = 0; i < 9; i++) { const m = g.assets.model('saucer'); g.scene.add(m); swarm.push(m); } g.audio.play('mothership', { vol: 0.8 }); }, run: t => { s.look(v.set(LAND.x + 620, 330, LAND.z + 420), w.set(LAND.x, 720 - t * 120, LAND.z), 62); g.world.prewarmAt(v); swarm.forEach((m, i) => { const k = ease(Math.max(0, t * 1.5 - i * 0.05)), a = i * 2.4; m.position.set(LAND.x + Math.sin(a) * 120 + k * (640 + i * 24), BELLY - 10 - k * (420 + (i % 4) * 40), LAND.z + Math.cos(a) * 120 + k * (330 + (i % 3) * 90)); m.rotation.y = t * 9 + i; m.rotation.z = -0.3 * k; }); } },
+      { s: 4.5, begin: () => { g.aliens.clear(); g.squad.clear(); s.add(crate); g.audio.play('beam'); }, run: t => { crate.position.set(LAND.x, gy + 2 + t * t * 620, LAND.z); crate.rotation.y = t * 9; s.look(v.set(LAND.x + 58, gy + 4, LAND.z + 46), w.set(LAND.x, gy + 6 + t * t * 580, LAND.z), 60); } },
+      { s: 6, say: 'br_1', begin: () => { crate.removeFromParent(); s.beam.visible = false; g.fx.explosion(v.set(LAND.x, BELLY, LAND.z).clone(), 420, true); g.fx.explosion(v.clone(), 220); g.audio.play('explosion', { vol: 1.3, rate: 0.5 }); next = 0; }, run: (t, dt) => { const a = 0.7 + t * 0.1; s.look(v.set(LAND.x + Math.cos(a) * 3600, 260, LAND.z + Math.sin(a) * 3600), w.set(LAND.x, lerp(8600, 7400, t), LAND.z), 56); g.world.prewarmAt(v); s.ship.rotation.z = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.02; if ((next -= dt) < 0 && dt && t < 0.6) { next = 0.3; const p = w.set(LAND.x + (Math.random() - 0.5) * 1700, BELLY + 60, LAND.z + (Math.random() - 0.5) * 1700).clone(); g.fx.explosion(p, 260 + Math.random() * 320, true); g.audio.play('explosion', { vol: 0.5, gap: 0.2, rate: 0.7 }); } } },
+      { s: 5.5, say: 'br_2', begin: () => { s.ship.rotation.z = 0; for (let i = 0; i < 9; i++) { const m = g.assets.model('saucer'); s.add(m); swarm.push(m); } g.audio.play('mothership', { vol: 0.8 }); }, run: t => { s.look(v.set(LAND.x + 620, BELLY - 430, LAND.z + 420), w.set(LAND.x, BELLY - 40 - t * 120, LAND.z), 62); g.world.prewarmAt(v); swarm.forEach((m, i) => { const k = ease(Math.max(0, t * 1.5 - i * 0.05)), a = i * 2.4; m.position.set(LAND.x + Math.sin(a) * 120 + k * (640 + i * 24), BELLY - 10 - k * (420 + (i % 4) * 40), LAND.z + Math.cos(a) * 120 + k * (330 + (i % 3) * 90)); m.rotation.y = t * 9 + i; m.rotation.z = -0.3 * k; }); } },
       { s: 0.1, begin: () => { for (const m of swarm) m.removeFromParent(); }, run: () => {} },
       s.back(1.4, () => { const x = LAND.x + 118, z = LAND.z + 24; g.placeCouple(x, z, Math.atan2(LAND.x - x, LAND.z - z)); g.cam.pitch = 0.3; const van = g.vehicles.byTag('van') ?? g.callVehicle('van'); Object.assign(van.s, { x: x + 9, z: z + 5, yaw: Math.PI / 2, vx: 0, vz: 0, y: g.world.height(x + 9, z + 5) }); van.sync(0); }),
     ], end: () => { crate.removeFromParent(); for (const m of swarm) m.removeFromParent(); s.beam.visible = false; s.ship.rotation.z = 0; } };
@@ -109,36 +132,37 @@ export const CUTSCENES: Record<SceneId, (s: Scenes) => Cutscene> = {
     const g = s.game, jet = g.assets.model('jet'), gear = jet.getObjectByName('Gear')!, { x: X, y: Y, z: Z } = PAD, [jx, jz] = PAD.jet, me = g.player, you = g.partner; let next = 0;
     return { shots: [
       { s: 5, say: CITY ? 'bs_land' : 'ml_1', begin: () => { const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.combat.clear(); g.air.shield.flash(3); g.audio.play('explosion', { vol: 1.1, rate: 0.5 }); next = 0; }, run: (t, dt) => { s.haze(0.4); const a = 2.6 + t * 0.12; s.look(v.set(SHIP.x + Math.sin(a) * 4600 * K, SHIP.y + 1200 * K, SHIP.z - Math.cos(a) * 4600 * K), w.set(SHIP.x, SHIP.y + 80, SHIP.z), 50); g.world.prewarmAt(v); if ((next -= dt) < 0 && dt) { next = 0.35; const b = Math.floor(Math.random() * 4) / 4 * Math.PI * 2 + 0.4; g.fx.explosion(new THREE.Vector3(SHIP.x + Math.sin(b) * 2380 * K, hullTop(2380 * K) + 40, SHIP.z + Math.cos(b) * 2380 * K), 170 * K, true); } } },
-      { s: 4.6, say: CITY ? 'bs_park' : 'ml_2', begin: () => { s.haze(0.7); g.scene.add(jet); gear.visible = true; g.deck.pad.set(true); }, run: t => { const k = 1 - (1 - t) ** 2; jet.position.set(jx - 420 * (1 - k), Y + 150 * (1 - k) ** 1.3 + 0.05, jz - 520 * (1 - k)); jet.rotation.set(-0.14 * (1 - k), lerp(Math.atan2(420, 520), PAD.out, smoothstep(0.45, 1, t)), 0, 'YXZ'); s.look(v.set(X + 46, Y + 15 - t * 4, Z - 32), w.copy(jet.position).add(new THREE.Vector3(0, 2, 0)), 46); g.fx.shake = 0.3 * k; } },
-      { s: 5.4, begin: () => { s.haze(1); g.audio.play('door'); g.world.sky.fill = 0.8; g.deck.go('hull'); jet.position.set(jx, Y + 0.05, jz); jet.rotation.set(0, PAD.out, 0); me.teleport(X + 1.1, Z + 6, 0); you.teleport(X - 1.1, Z + 5.2, 0); s.walk(me, 2.3); s.walk(you, 2.3); }, run: t => { g.deck.pad.open(smoothstep(0.35, 0.75, t)); s.look(v.set(X + 7 - t * 3, Y + 1.7 + t * 0.8, Z - 1 + t * 4), w.set(X - 0.5, Y + 1.7, Z + 14), 52); g.renderer.set('fade', smoothstep(0.84, 1, t)); } },
-    ], end: () => { jet.removeFromParent(); g.air.clear(); g.deck.go('inside'); g.placeCouple(...DECK.arrive, 0); } };
+      { s: 4.6, say: CITY ? 'bs_park' : 'ml_2', begin: () => { s.haze(0.7); s.add(jet); gear.visible = true; g.deck.pad.set(true); }, run: t => { const k = 1 - (1 - t) ** 2; jet.position.set(jx - 420 * (1 - k), Y + 150 * (1 - k) ** 1.3 + 0.05, jz - 520 * (1 - k)); jet.rotation.set(-0.14 * (1 - k), lerp(Math.atan2(420, 520), PAD.out, smoothstep(0.45, 1, t)), 0, 'YXZ'); s.look(v.set(X + 46, Y + 15 - t * 4, Z - 32), w.copy(jet.position).add(new THREE.Vector3(0, 2, 0)), 46); g.fx.shake = 0.3 * k; } },
+      { s: 5.4, begin: () => { s.haze(1); g.audio.play('door'); g.world.sky.fill = 0.8; g.deck.go(DeckPlace.Hull); jet.position.set(jx, Y + 0.05, jz); jet.rotation.set(0, PAD.out, 0); me.teleport(X + 1.1, Z + 6, 0); you.teleport(X - 1.1, Z + 5.2, 0); s.walk(me, 2.3); s.walk(you, 2.3); }, run: t => { g.deck.pad.open(smoothstep(0.35, 0.75, t)); s.look(v.set(X + 7 - t * 3, Y + 1.7 + t * 0.8, Z - 1 + t * 4), w.set(X - 0.5, Y + 1.7, Z + 14), 52); g.renderer.set('fade', smoothstep(0.84, 1, t)); } },
+    ], end: () => { jet.removeFromParent(); g.air.clear(); g.deck.go(DeckPlace.Inside); g.placeCouple(...DECK.arrive, 0); } };
   },
   /** Back up the way they came: into the lift, and out on the hull, where the jet still stands. */
   lift(s) {
     const g = s.game, me = g.player, you = g.partner, jet = g.assets.model('jet'), [x, z] = DECK.lift, y = ShipDeck.origin.y, { x: X, y: Y, z: Z } = PAD;
     return { shots: [
       { s: 2.6, begin: () => { g.aliens.clear(); g.combat.clear(); me.teleport(x + 0.8, z + 3.2, Math.PI); you.teleport(x - 0.8, z + 4, Math.PI); s.walk(me, 2.2); s.walk(you, 2.2); g.audio.play('door'); }, run: t => { s.look(v.set(x + 5, y + 2.4, z + 9 - t * 2), w.set(x, y + 1.7, z - 2), 52); g.renderer.set('fade', smoothstep(0.7, 1, t)); } },
-      { s: 4, begin: () => { g.deck.go('hull'); g.scene.add(jet); jet.position.set(PAD.jet[0], Y + 0.05, PAD.jet[1]); jet.rotation.y = PAD.out; s.haze(1); g.world.sky.fill = 0.8; g.audio.play('door'); me.teleport(X + 0.8, Z + 16.2, Math.PI); you.teleport(X - 0.8, Z + 15.6, Math.PI); s.walk(me, 2.4); s.walk(you, 2.4); }, run: t => { g.deck.pad.open(1 - smoothstep(0.55, 0.9, t)); s.look(v.set(X + 4.5 + t * 2, Y + 2.6 + t, Z + 15.5 + t * 1.2), w.set(X - 5, Y + 1.4, Z + 3), 58); g.renderer.set('fade', 1 - smoothstep(0, 0.2, t)); } },
-    ], end: () => { jet.removeFromParent(); g.deck.go('hull'); g.placeCouple(...PAD.exit, Math.PI); } };
+      { s: 4, begin: () => { g.deck.go(DeckPlace.Hull); s.add(jet); jet.position.set(PAD.jet[0], Y + 0.05, PAD.jet[1]); jet.rotation.y = PAD.out; s.haze(1); g.world.sky.fill = 0.8; g.audio.play('door'); me.teleport(X + 0.8, Z + 16.2, Math.PI); you.teleport(X - 0.8, Z + 15.6, Math.PI); s.walk(me, 2.4); s.walk(you, 2.4); }, run: t => { g.deck.pad.open(1 - smoothstep(0.55, 0.9, t)); s.look(v.set(X + 4.5 + t * 2, Y + 2.6 + t, Z + 15.5 + t * 1.2), w.set(X - 5, Y + 1.4, Z + 3), 58); g.renderer.set('fade', 1 - smoothstep(0, 0.2, t)); } },
+    ], end: () => { jet.removeFromParent(); g.deck.go(DeckPlace.Hull); g.placeCouple(...PAD.exit, Math.PI); } };
   },
   /** Straight up from the pad and over the rim of the ship. */
   launch(s) {
     const g = s.game, jet = g.assets.model('jet'), gear = jet.getObjectByName('Gear')!, fire = new THREE.Mesh(new THREE.ConeGeometry(0.5, 7, 14, 1, true).rotateX(-Math.PI / 2).translate(0, 1.1, -11), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.1, 4.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), [x, z] = PAD.jet, y = PAD.y, ox = Math.sin(PAD.out), oz = Math.cos(PAD.out); jet.add(fire); let next = 0;
     return { shots: [
-      { s: 3, begin: () => { const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.aliens.clear(); g.combat.clear(); g.deck.go('hull'); g.placeCouple(PAD.x + 16, PAD.z + 18, 0); g.scene.add(jet); s.haze(1); g.world.sky.fill = 0.8; g.audio.play('missile', { vol: 1.2, rate: 0.6 }); }, run: t => { const up = smoothstep(0, 0.45, t) * 5 + t ** 3 * 22, d = Math.max(0, t - 0.25) ** 2 * 260; jet.position.set(x + ox * d, y + 0.05 + up, z + oz * d); jet.rotation.set(-0.3 * smoothstep(0.2, 0.7, t), PAD.out, 0, 'YXZ'); fire.scale.setScalar(0.4 + t * 1.2); s.look(v.set(PAD.x + 6, y + 2.6, PAD.z + 10), w.copy(jet.position).setY(jet.position.y + 1.5), 58); g.fx.shake = 0.4 + t * 0.6; } },
+      { s: 3, begin: () => { const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.aliens.clear(); g.combat.clear(); g.deck.go(DeckPlace.Hull); g.placeCouple(PAD.x + 16, PAD.z + 18, 0); s.add(jet); s.haze(1); g.world.sky.fill = 0.8; g.audio.play('missile', { vol: 1.2, rate: 0.6 }); }, run: t => { const up = smoothstep(0, 0.45, t) * 5 + t ** 3 * 22, d = Math.max(0, t - 0.25) ** 2 * 260; jet.position.set(x + ox * d, y + 0.05 + up, z + oz * d); jet.rotation.set(-0.3 * smoothstep(0.2, 0.7, t), PAD.out, 0, 'YXZ'); fire.scale.setScalar(0.4 + t * 1.2); s.look(v.set(PAD.x + 6, y + 2.6, PAD.z + 10), w.copy(jet.position).setY(jet.position.y + 1.5), 58); g.fx.shake = 0.4 + t * 0.6; } },
       { s: 4.2, begin: () => { g.deck.go(null); gear.visible = false; s.haze(0.6); next = 0; g.audio.play('explosion', { vol: 0.8, rate: 0.7 }); }, run: (t, dt) => { const d = SHIP.r - 420 + t * 1050, h = SHIP.y + 150 - t * t * 330; jet.position.set(SHIP.x + ox * d, h, SHIP.z + oz * d); jet.rotation.set(t * 0.4, PAD.out, Math.sin(t * 4) * 0.5, 'YXZ'); s.look(v.set(SHIP.x + ox * (SHIP.r + 560) + 70, SHIP.y + 30 - t * 170, SHIP.z + oz * (SHIP.r + 560)), w.copy(jet.position), 52); g.world.prewarmAt(v); if ((next -= dt) < 0 && dt) { next = 0.22; g.fx.explosion(new THREE.Vector3(SHIP.x + ox * SHIP.r + (Math.random() - 0.5) * 300, SHIP.y + (Math.random() - 0.5) * 50, SHIP.z + oz * SHIP.r), 60, true); } g.renderer.set('fade', smoothstep(0.88, 1, t)); } },
     ], end: () => { jet.removeFromParent(); g.deck.go(null); if (CITY) { const at = g.air.refuge; g.placeCouple(at.x, at.z, 0); } else g.placeCouple(RUNWAY.x, RUNWAY.z, 0); } }; // the air battle that follows puts them in the jet
   },
   /** The core is hit and the jet outruns the blast. The ship is gone; the shell round the sun is not. */
   shipfall(s) {
-    const g = s.game, jet = g.assets.model('jet'), gear = jet.getObjectByName('Gear'), nova = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.2, 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), wave = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 72).rotateX(-Math.PI / 2), nova.material.clone()); let next = 0; if (gear) gear.visible = false;
-    const flare = (k: number) => { for (const m of [nova, wave]) { m.position.set(LAND.x, SHIP.y - 80, LAND.z); m.visible = k > 0 && k < 1; m.material.opacity = (1 - k) ** 1.5; } nova.scale.set(900 + 2600 * (1 - (1 - k) ** 3), 200 + 1500 * (1 - (1 - k) ** 3), 900 + 2600 * (1 - (1 - k) ** 3)).multiplyScalar(K); wave.scale.setScalar((2000 + 7000 * k) * K); };
+    const g = s.game, jet = g.assets.model('jet'), gear = jet.getObjectByName('Gear'), end = new Downfall(s.ship, SHIP); let next = 0, open = false; if (gear) gear.visible = false;
     const blast = (t: number, dt: number, size: number) => { if ((next -= dt) > 0 || !dt) return; next = 0.11; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * SHIP.r * 0.95, p = w.set(LAND.x + Math.sin(a) * r, s.ship.position.y + (Math.random() - 0.4) * 160, LAND.z + Math.cos(a) * r).clone(); g.fx.explosion(p, (380 + Math.random() * size * t * 4) * K, Math.random() < 0.3); g.audio.play('explosion', { vol: 0.7, gap: 0.2, rate: 0.6 }); };
     return { shots: [
-      { s: 4.6, say: CITY ? 'bs_win' : 'm9_win', begin: () => { g.air.clear(); g.aliens.clear(); g.combat.clear(); s.beam.visible = false; const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.scene.add(jet); next = 0; }, run: (t, dt) => { const d = (1500 + t * 900) * K, y = BELLY - 110 - t * 60; jet.position.set(LAND.x + d, y, LAND.z + d * 0.35); jet.rotation.set(0.05, Math.atan2(1, 0.35), Math.sin(t * 5) * 0.25, 'YXZ'); s.look(v.set(LAND.x + d + 34 - t * 6, y + 4, LAND.z + d * 0.35 + 22 + t * 6), w.set(LAND.x + d - 60, y + 30, LAND.z + d * 0.35 - 22), 58); g.world.prewarmAt(v); blast(0.3 + t, dt, 90); g.fx.shake = 0.6; } },
-      { s: 7.5, begin: () => { jet.removeFromParent(); g.scene.add(nova, wave); flare(0); next = 0; }, run: (t, dt) => { const a = 0.7 + t * 0.12; s.haze(0.4); s.look(v.set(LAND.x + Math.cos(a) * 7000 * K, SHIP.y + 350 * K, LAND.z + Math.sin(a) * 7000 * K), w.set(LAND.x, SHIP.y - 330 * K, LAND.z), 54); g.world.prewarmAt(v); blast(t, dt, 230); flare((t - 0.62) / 0.38); if (t > 0.62 && t - dt / 7.5 <= 0.62) g.audio.play('explosion', { vol: 1.5, rate: 0.35, gap: 0 }); s.ship.position.y = SHIP.y - 0.1 - t * t * 260; s.ship.rotation.z = t * t * 0.07; if (t > 0.62) { const k = Math.max(0.001, 1 - smoothstep(0.62, 0.72, t)); s.ship.scale.set(SHIP.wide * k, SHIP.tall * k, SHIP.wide * k); g.fx.shake = 1.5; } } },
-      { s: 5, begin: () => { nova.removeFromParent(); wave.removeFromParent(); s.ship.visible = false; }, run: t => { s.haze(0.5); const d = g.world.sky.sunDir; s.look(v.set(LAND.x - d.x * 2600 * K, 520 + t * 60, LAND.z - d.z * 2600 * K), w.copy(v).addScaledVector(d, 900).setY(v.y + d.y * 780), 50); g.world.prewarmAt(v); g.renderer.set('fade', Math.max(1 - t * 5, smoothstep(0.86, 1, t))); } }, // the sky is empty again, but for the cage
-    ], end: () => { for (const m of [jet, nova, wave]) m.removeFromParent(); g.flags.add('shipdown'); g.setInvasion(true, true); } };
+      { s: 4.6, say: CITY ? 'bs_win' : 'm9_win', begin: () => { g.air.clear(); g.aliens.clear(); g.combat.clear(); s.beam.visible = false; const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); s.add(jet); next = 0; }, run: (t, dt) => { const d = (1500 + t * 900) * K, y = BELLY - 110 - t * 60; jet.position.set(LAND.x + d, y, LAND.z + d * 0.35); jet.rotation.set(0.05, Math.atan2(1, 0.35), Math.sin(t * 5) * 0.25, 'YXZ'); s.look(v.set(LAND.x + d + 34 - t * 6, y + 4, LAND.z + d * 0.35 + 22 + t * 6), w.set(LAND.x + d - 60, y + 30, LAND.z + d * 0.35 - 22), 58); g.world.prewarmAt(v); blast(0.3 + t, dt, 90); g.fx.shake = 0.6; } },
+      { s: 13, begin: () => { jet.removeFromParent(); s.add(end.group); next = 0; g.borders.veiled = CITY; }, run: (t, dt) => { // four kilometres down, and then into itself
+        end.at(t); const a = 0.7 + t * 0.35, far = (7000 - 2300 * smoothstep(0.42, 0.62, t)) * K; s.haze(0.4); s.look(v.set(LAND.x + Math.cos(a) * far, end.y + (1300 - 500 * t) * K, LAND.z + Math.sin(a) * far), w.set(LAND.x, end.y, LAND.z), 54); g.world.prewarmAt(v); if (t < 0.52) blast(t, dt, 230); g.fx.shake = t < 0.5 ? t : Downfall.sucks(t) ? 0.35 : t > 0.93 ? 1.4 * (1 - t) / 0.07 : 0;
+        if (t > 0.5 && !open) { open = true; g.audio.play('mothership', { vol: 1.2, rate: 0.45 }); } if (t > 0.93 && t - dt / 13 <= 0.93) g.audio.play('explosion', { vol: 1.5, rate: 0.35, gap: 0 }); } },
+      { s: 6.5, say: 'bh_1', begin: () => { end.dispose(); s.ship.visible = false; g.borders.veiled = false; }, run: t => { s.haze(0.5); const d = g.world.sky.sunDir; s.look(v.set(LAND.x - d.x * 2600 * K, 520 + t * 60, LAND.z - d.z * 2600 * K), w.copy(v).addScaledVector(d, 900).setY(v.y + d.y * 780), 50); g.world.prewarmAt(v); g.renderer.set('fade', Math.max(1 - t * 5, smoothstep(0.86, 1, t))); } }, // the sky is empty again, but for the cage
+    ], end: () => { jet.removeFromParent(); end.dispose(); g.fx.shake = 0; g.borders.veiled = false; g.flags.add('shipdown'); g.setInvasion(true, true); } };
   },
   /** On the apron at Kastro: the island is free, and the world is not. */
   debrief(s) {
@@ -147,7 +171,7 @@ export const CUTSCENES: Record<SceneId, (s: Scenes) => Cutscene> = {
     const talk = (say: Shot['say'], who: () => { pos: THREE.Vector3; yaw: number }, sec: number, side: number): Shot => ({ s: sec, say: say!, begin: () => { const p = who(); boss.clip = p === boss.npc ? 'Talk' : 'Idle'; envoy.clip = p === envoy.npc ? 'Talk' : 'Idle'; }, run: t => portrait(s, who(), 2.15, side, 1.6, 36)(t) });
     return { shots: [
       s.leave(1.2),
-      { s: 4.6, begin: () => { const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.air.clear(); g.aliens.clear(); g.squad.clear(); g.setInvasion(false, false, true); s.ship.visible = false; sky.hour = 17.3; sky.fill = 1.2; g.score('finale'); g.scene.add(jet); jet.position.set(X - 6, gy + 0.05, RUNWAY.z + 3); jet.rotation.y = 1.2; me.dress(true); you.dress(true); me.teleport(X - 1.6, Z + 0.75, Math.PI / 2); you.teleport(X - 1.6, Z - 0.75, Math.PI / 2);
+      { s: 4.6, begin: () => { const j = g.vehicles.byTag('jet'); if (j) g.vehicles.remove(j); g.air.clear(); g.aliens.clear(); g.squad.clear(); g.setInvasion(false, false, true); s.ship.visible = false; sky.hour = 17.3; sky.fill = 1.2; g.score('finale'); s.add(jet); jet.position.set(X - 6, gy + 0.05, RUNWAY.z + 3); jet.rotation.y = 1.2; me.dress(true); you.dress(true); me.teleport(X - 1.6, Z + 0.75, Math.PI / 2); you.teleport(X - 1.6, Z - 0.75, Math.PI / 2);
         boss = s.extra(SERGEANT, X + 1.5, Z + 0.6, -Math.PI / 2, 'sgt'); envoy = s.extra('ped_suit_f', X + 1.7, Z - 0.8, -Math.PI / 2, 'envoy'); for (let i = 0; i < 6; i++) s.extra(SOLDIERS[i % 3]!, X + 4.6 + (i % 2) * 1.4, Z - 3 + Math.floor(i / 2) * 2.6, -Math.PI / 2).npc.arm(g.combat.specs.rifle); }, run: t => { glide(s, [X - 24, gy + 7, Z + 21], [X - 9, gy + 2.6, Z + 10], [X, gy + 2, Z], [X + 0.4, gy + 1.3, Z])(t); g.renderer.set('fade', 1 - smoothstep(0, 0.2, t)); } },
       talk('un_1', () => boss.npc, 4.5, -0.55),
       { ...talk('un_2', () => envoy.npc, 3.4, 0.5), flow: true },

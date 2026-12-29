@@ -1,6 +1,10 @@
 varying vec4 vF;
 varying vec3 vWp;
 uniform float uNight, uPower;
+#ifdef REAL_CITY
+varying float vSky;
+uniform float uSnow;
+#endif
 float gR = .85;
 float gM = 0.;
 vec3 gE = vec3(0.);

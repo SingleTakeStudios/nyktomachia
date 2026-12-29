@@ -1,5 +1,8 @@
+import { Region } from '../core/region.ts';
+import { MIST } from './mist.ts';
 import * as THREE from 'three';
-import { ATHENS, CITY, WAR } from '../config.ts';
+import { MAP, CITY, WAR } from '../config.ts';
+import { onTrack } from './serres/layout.ts';
 import { Vehicle } from '../entities/vehicles.ts';
 import type { Game } from '../game.ts';
 import { Rng, damp } from '../core/math.ts';
@@ -12,14 +15,14 @@ interface Spot { x: number; y: number; z: number; yaw: number; car: number; tilt
 /** `kind` 0 is a column of smoke, 1 is fire. */
 interface Plume { x: number; y: number; z: number; w: number; h: number; seed: number; kind: 0 | 1 }
 const SEE = 520, KINDS = ['coupe', 'suv', 'pickup', 'sport'];
-const ROT = ['spire1', 'spire2', 'spire3', 'landing'] as const;
+const ROT = (['spire1', 'spire2', 'spire3', 'landing'] as const).filter(id => SITES.some(s => s.id === id)); // Antarctica has no spires
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 
 /** What the war leaves on the island: fires and smoke, burnt cars, dark towns, searchlights and the growth around the spires. Everything has a fixed place, and all of it goes when the island is free. */
 export class WarZone {
-  private game: Game; private on = false; private group = new THREE.Group(); private wrecks: Spot[] = []; private wreckMeshes: THREE.InstancedMesh[][] = []; private rubble: THREE.InstancedMesh; private plumes: Plume[] = []; private smoke: THREE.Mesh; private lights: { mesh: THREE.Mesh; x: number; y: number; z: number; alien: boolean; seed: number }[] = []; private solids: Circle[] = [];
+  private game: Game; private on = false; group = new THREE.Group(); private wrecks: Spot[] = []; private wreckMeshes: THREE.InstancedMesh[][] = []; private rubble: THREE.InstancedMesh; private plumes: Plume[] = []; private smoke: THREE.Mesh; private lights: { mesh: THREE.Mesh; x: number; y: number; z: number; alien: boolean; seed: number }[] = []; private solids: Circle[] = [];
   private spikes = new Map<string, { group: THREE.Group; k: number; at: { x: number; z: number; r: number }[]; solids: Circle[] }>(); private last = new THREE.Vector3(1e9, 0, 0); private lamp = new THREE.PointLight(0xff7a30, 0, 46, 1.4); private siphon: THREE.Mesh; private t = 0; private rumble = 6;
-  private u = { time: { value: 0 }, fogC: { value: new THREE.Color() }, dens: { value: 0 }, dark: { value: 1 } }; private veins = { value: 0 };
+  private u = { uMist: { value: MIST }, time: { value: 0 }, fogC: { value: new THREE.Color() }, dens: { value: 0 }, dark: { value: 1 } }; private veins = { value: 0 };
 
   constructor(game: Game) {
     this.game = game; const rng = new Rng(1941); this.group.visible = false; game.scene.add(this.group, this.lamp);
@@ -27,7 +30,7 @@ export class WarZone {
   }
 
   // ---------- where things are ----------
-  private clear(x: number, z: number) { return MAILBOXES.every(b => Math.hypot(b.x - x, b.z - z) > 16) && SITES.every(s => Math.hypot(s.x - x, s.z - z) > (s.id === 'landing' ? 130 : 62)) && runwayDistance(x, z) > 20; }
+  private clear(x: number, z: number) { return !onTrack(x, z) && MAILBOXES.every(b => Math.hypot(b.x - x, b.z - z) > 16) && SITES.every(s => Math.hypot(s.x - x, s.z - z) > (s.id === 'landing' ? 130 : 62)) && runwayDistance(x, z) > 20; }
   private placeWrecks(rng: Rng) {
     const net = this.game.world.roads, at = { x: 0, z: 0, dx: 0, dz: 0 }, w = this.game.world;
     for (let tries = 0; tries < 1500 && this.wrecks.length < (CITY ? 56 : 74); tries++) {
@@ -64,13 +67,13 @@ export class WarZone {
 
   // ---------- searchlights, theirs and ours ----------
   private cone(color: THREE.Color, top: number, bottom: number) {
-    return new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, 1, 28, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: color } },
+    return new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, 1, 28, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: color }, uMist: { value: MIST } },
       vertexShader: searchlightVert, fragmentShader: searchlightFrag }));
   }
   private placeLights(rng: Rng) {
-    const h = this.game.world, fort = site('fort'), ours = CITY && !ATHENS ? [[13, 716], [-628, 140], [666, 508], [390, 46], [1002, -654], [-1006, 28]] as const : CITY ? [[123, 90], [-438, -902], [-106, -1430], [960, -672], [1300, 900], [-1280, 60]] as const : [[fort.x - 34, fort.z - 30], [fort.x + 40, fort.z + 18], [2360, -1930], [40, 2420], [620, 2690], [-2700, 1980]] as const;
-    for (const [x, z] of ours) { const mesh = this.cone(new THREE.Color(0.30, 0.34, 0.40), 46, 1.1); mesh.scale.y = 950; this.lights.push({ mesh, x, y: h.height(x, z) + 1.5, z, alien: false, seed: rng.next() * 9 }); }
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + 0.5, r = (i % 2 ? 0.43 : 0.74) * SHIP.r, x = SHIP.x + Math.sin(a) * r, z = SHIP.z + Math.cos(a) * r, mesh = this.cone(new THREE.Color(0.42, 0.13, 0.62), 60, 9); mesh.scale.y = 1100; this.lights.push({ mesh, x, y: hullBelow(r) - 6, z, alien: true, seed: rng.next() * 9 }); }
+    const h = this.game.world, fort = site('fort'), ours: readonly (readonly number[])[] = CITY ? Region.of(MAP).spec.outposts! : [[fort.x - 34, fort.z - 30], [fort.x + 40, fort.z + 18], [2360, -1930], [40, 2420], [620, 2690], [-2700, 1980]];
+    for (const [x, z] of ours as readonly (readonly [number, number])[]) { const mesh = this.cone(new THREE.Color(0.30, 0.34, 0.40), 46, 1.1); mesh.scale.y = 950; this.lights.push({ mesh, x, y: h.height(x, z) + 1.5, z, alien: false, seed: rng.next() * 9 }); }
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + 0.5, r = (i % 2 ? 0.43 : 0.74) * SHIP.r, x = SHIP.x + Math.sin(a) * r, z = SHIP.z + Math.cos(a) * r, mesh = this.cone(new THREE.Color(0.2, 0.07, 0.32), 190, 9); mesh.scale.y = 3600; this.lights.push({ mesh, x, y: hullBelow(r) - 6, z, alien: true, seed: rng.next() * 9 }); }
     for (const l of this.lights) { l.mesh.position.set(l.x, l.y, l.z); l.mesh.renderOrder = 6; l.mesh.frustumCulled = false; this.group.add(l.mesh); }
   }
   /** The stolen sunlight, drawn from the caged sun into the top of the ship. */

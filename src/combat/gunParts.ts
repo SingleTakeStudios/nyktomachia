@@ -1,6 +1,7 @@
+import { WeaponId } from '../core/enums.ts';
 import * as THREE from 'three';
 import type { Assets } from '../core/assets.ts';
-import type { WeaponId, WeaponSpec } from './weapons.ts';
+import type { WeaponSpec } from './weapons.ts';
 
 type Test = (name: string, x: number, y: number, z: number) => boolean;
 /** Which triangles of a gun move on their own, by where all three corners lie in gun space (+Z barrel, +Y up). */

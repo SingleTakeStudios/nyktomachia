@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { foliageWind } from '../shaders/index.ts';
+import { frost } from '../world/snow.ts';
 
 export const PEDESTRIANS = ['ped_suit_m', 'ped_suit_f', 'ped_hoodie_f', 'ped_green_f', 'ped_tee_f', 'ped_jacket_m', 'ped_denim_m', 'ped_tweed_m', 'ped_worker_m', 'ped_tee_m'];
 export const SERGEANT = 'sergeant_m', SOLDIERS = ['soldier_a_m', 'soldier_c_f', 'soldier_b_m'];
@@ -28,10 +29,20 @@ export const leafLight = { value: new THREE.Color() };
 function foliage(m: THREE.MeshStandardMaterial) {
   const far = m.name === 'Far'; m.transparent = false; m.depthWrite = true; m.alphaTest = far ? 0.32 : 0.4; m.alphaToCoverage = !far; m.side = THREE.DoubleSide; m.roughness = 0.85; m.metalness = 0; m.color.setScalar(far ? 2.5 : 1.15); if (m.map) m.map.anisotropy = 4;
   m.onBeforeCompile = s => {
-    s.uniforms.wind = wind; s.uniforms.leafLight = leafLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;');
+    s.uniforms.wind = wind; s.uniforms.leafLight = leafLight; s.uniforms.uSnow = frost; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;');
     if (!far) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + foliageWind);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 leafLight;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * leafLight * .55;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 leafLight; uniform float uSnow;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42,.46,.52), uSnow * .7 * smoothstep(.0, .8, dot(normalize(vNormal), viewMatrix[1].xyz)));').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * leafLight * .55;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
+}
+
+/** Both arms in the air, going up and down: made from the idle pose, because the recorded clips have nothing so happy. */
+function cheer(body: THREE.Object3D, idle: THREE.AnimationClip): THREE.AnimationClip {
+  const D = 0.9, N = 9, mixer = new THREE.AnimationMixer(body), bone = (n: string) => body.getObjectByName(n), times = Array.from({ length: N }, (_, i) => (i / (N - 1)) * D), arms = (['L', 'R'] as const).flatMap((s, i) => { const arm = bone(`UpperArm${s}`), fore = bone(`LowerArm${s}`), hand = bone(`Wrist${s}`); return arm && fore && hand ? [{ arm, fore, hand, side: i ? -1 : 1 }] : []; });
+  mixer.clipAction(idle).play(); mixer.update(0); const quats = new Map<THREE.Object3D, number[]>(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), p = new THREE.Quaternion(), rest = arms.flatMap(l => [l.arm, l.fore].map(o => [o, o.quaternion.clone()] as const));
+  /** Turns `o` so that its child points along `to`, in the space of the body. */
+  const point = (o: THREE.Object3D, child: THREE.Object3D, to: THREE.Vector3) => { body.updateMatrixWorld(true); o.getWorldPosition(a); child.getWorldPosition(b).sub(a).normalize(); q.setFromUnitVectors(b, to); o.parent!.getWorldQuaternion(p); o.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); };
+  for (const [k] of times.entries()) { for (const [o, r] of rest) o.quaternion.copy(r); const lift = Math.sin((k / (N - 1)) * Math.PI * 2); for (const l of arms) { point(l.arm, l.fore, new THREE.Vector3(l.side * (0.75 - lift * 0.15), 0.75 + lift * 0.2, 0.2).normalize()); point(l.fore, l.hand, new THREE.Vector3(l.side * (0.12 + lift * 0.1), 1, 0.12).normalize()); } for (const [o] of rest) quats.set(o, [...(quats.get(o) ?? []), ...o.quaternion.toArray()]); }
+  mixer.stopAllAction(); const mine = new Set([...quats.keys()].map(o => `${o.name}.quaternion`)), slow = idle.tracks.filter(t => !mine.has(t.name)).map(t => { const c = t.clone(); c.times = c.times.map((v, i) => (i ? v : 0)); return c.trim(0, D); }); return new THREE.AnimationClip('Cheer', D, [...slow, ...[...quats].map(([o, v]) => new THREE.QuaternionKeyframeTrack(`${o.name}.quaternion`, times, v))]);
 }
 
 export class Assets {
@@ -73,7 +84,7 @@ export class Assets {
     const cached = this.fitted.get(model); if (cached) return cached;
     const hipY = (n: string) => this.scene(n).getObjectByName('Hips')!.position.y, k = hipY(model) / hipY(`anim_${sex}`);
     const out = this.animations(`anim_${sex}`).map(c => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'Hips.position').map(t => { if (!t.name.endsWith('.position')) return t; const u = t.clone(); u.values = u.values.map(v => v * k); return u; })));
-    this.fitted.set(model, out); return out;
+    const idle = out.find(c => c.name === 'Idle'); if (idle) out.push(cheer(this.skinned(model), idle)); this.fitted.set(model, out); return out;
   }
 
   /** World-space geometry + material pairs, for instancing. */

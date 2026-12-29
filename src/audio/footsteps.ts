@@ -1,6 +1,7 @@
+import { Ground } from '../core/enums.ts';
 import type { Vector3 } from 'three';
 import type { Game } from '../game.ts';
-import { surfaceAt, type Ground } from '../world/surface.ts';
+import { surfaceAt } from '../world/surface.ts';
 
 /** How loud each ground is, and how much running adds. */
 const LOUD: Record<Ground, number> = { asphalt: 0.5, stone: 0.6, grass: 0.5, dirt: 0.52, sand: 0.42, rock: 0.62, water: 0.7, metal: 0.62, slime: 0.55 };

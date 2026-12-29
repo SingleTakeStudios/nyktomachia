@@ -1,13 +1,34 @@
+import { hangar } from './strip.ts';
 /**
  * Hand-placed geography of Thalassini, a fictional Aegean island. Names are English here; `t()` turns them into Greek.
  * Pure data: no three.js, so it can be unit-tested and drawn on the map.
  * x = east, z = south, metres from the island centre.
  */
-import { ATHENS, CITY } from '../config.ts';
+import { CITY, byCity } from '../config.ts';
 import { ATHENS_LAYOUT, ATHENS_SITES } from './athens/layout.ts';
+import { SERRES_LAYOUT, SERRES_SITES } from './serres/layout.ts';
+import { XANTHI_LAYOUT, XANTHI_SITES } from './xanthi/layout.ts';
+import { CAPITAL_LAYOUT, CAPITAL_SITES, FACTORY_LAYOUT, FACTORY_SITES, HARBOUR_LAYOUT, HARBOUR_SITES } from './theirs/layout.ts';
+import { CAIRO_LAYOUT, CAIRO_SITES } from './cairo/layout.ts';
+import { NAIROBI_LAYOUT, NAIROBI_SITES } from './nairobi/layout.ts';
+import { CAPETOWN_LAYOUT, CAPETOWN_SITES } from './capetown/layout.ts';
+import { PARIS_LAYOUT, PARIS_SITES } from './paris/layout.ts';
+import { LONDON_LAYOUT, LONDON_SITES } from './london/layout.ts';
+import { NEWYORK_LAYOUT, NEWYORK_SITES } from './newyork/layout.ts';
+import { SANFRANCISCO_LAYOUT, SANFRANCISCO_SITES } from './sanfrancisco/layout.ts';
+import { RIO_LAYOUT, RIO_SITES } from './rio/layout.ts';
+import { ANTARCTICA_LAYOUT, ANTARCTICA_SITES } from './antarctica/layout.ts';
+import { SYDNEY_LAYOUT, SYDNEY_SITES } from './sydney/layout.ts';
+import { TOKYO_LAYOUT, TOKYO_SITES } from './tokyo/layout.ts';
+import { SHANGHAI_LAYOUT, SHANGHAI_SITES } from './shanghai/layout.ts';
+import { MUMBAI_LAYOUT, MUMBAI_SITES } from './mumbai/layout.ts';
+import { DUBAI_LAYOUT, DUBAI_SITES } from './dubai/layout.ts';
+import { TBILISI_LAYOUT, TBILISI_SITES } from './tbilisi/layout.ts';
+import { MOSCOW_LAYOUT, MOSCOW_SITES } from './moscow/layout.ts';
+import { ISTANBUL_LAYOUT, ISTANBUL_SITES } from './istanbul/layout.ts';
 import { THESSALONIKI_LAYOUT, THESSALONIKI_SITES } from './thessaloniki/layout.ts';
 
-const REAL = ATHENS ? ATHENS_LAYOUT : THESSALONIKI_LAYOUT; // means something only when CITY is true
+const REAL = byCity({ athens: ATHENS_LAYOUT, thessaloniki: THESSALONIKI_LAYOUT, serres: SERRES_LAYOUT, xanthi: XANTHI_LAYOUT, istanbul: ISTANBUL_LAYOUT, moscow: MOSCOW_LAYOUT, tbilisi: TBILISI_LAYOUT, dubai: DUBAI_LAYOUT, mumbai: MUMBAI_LAYOUT, shanghai: SHANGHAI_LAYOUT, tokyo: TOKYO_LAYOUT, sydney: SYDNEY_LAYOUT, antarctica: ANTARCTICA_LAYOUT, rio: RIO_LAYOUT, sanfrancisco: SANFRANCISCO_LAYOUT, newyork: NEWYORK_LAYOUT, london: LONDON_LAYOUT, paris: PARIS_LAYOUT, capetown: CAPETOWN_LAYOUT, nairobi: NAIROBI_LAYOUT, cairo: CAIRO_LAYOUT, harbour: HARBOUR_LAYOUT, factory: FACTORY_LAYOUT, capital: CAPITAL_LAYOUT }); // means something only when CITY is true
 
 export interface Town {
   id: string; name: string; x: number; z: number;
@@ -33,7 +54,7 @@ export const ISLAND_TOWNS: Town[] = [
 ];
 export const TOWNS = CITY ? REAL.towns : ISLAND_TOWNS;
 /** The airstrip below Fort Kastro. It runs east to west; `half` is half its length, `width` half its width. */
-export const RUNWAY = { x: CITY ? 1e6 : 2050, z: -1950, half: 330, width: 17 }; // the cities have none
+export const RUNWAY = { x: CITY ? 1e6 : 2050, z: -1950, half: 330, width: 17 }; // only the island's can be landed on; the cities' (strip.ts) are for taking off
 /** Distance from the levelled ground around the airstrip, negative inside. */
 export const runwayDistance = (x: number, z: number) => Math.max(Math.abs(x - RUNWAY.x) - RUNWAY.half - 60, Math.abs(z - RUNWAY.z) - 75);
 
@@ -50,7 +71,10 @@ const ISLAND_SITES: Site[] = [
   { id: 'spire3', name: 'Spire: Eastern Plain', x: 3300, z: 1500, yaw: 0, flat: 45, icon: 'S' },
   { id: 'landing', name: 'Landing Zone', x: 1350, z: 700, yaw: 0, flat: 150, icon: 'X' },
 ];
-export const SITES = CITY ? (ATHENS ? ATHENS_SITES : THESSALONIKI_SITES) : ISLAND_SITES;
+const base = hangar();
+/** What each city adds to its own places: the airfield its people have cleared. */
+const AIRFIELD: Site = { id: 'airfield', name: 'Makeshift Airfield', ...base, model: 'hangar', flat: 0, icon: 'A' };
+export const SITES: Site[] = CITY ? [...byCity({ athens: ATHENS_SITES, thessaloniki: THESSALONIKI_SITES, serres: SERRES_SITES, xanthi: XANTHI_SITES, istanbul: ISTANBUL_SITES, moscow: MOSCOW_SITES, tbilisi: TBILISI_SITES, dubai: DUBAI_SITES, mumbai: MUMBAI_SITES, shanghai: SHANGHAI_SITES, tokyo: TOKYO_SITES, sydney: SYDNEY_SITES, antarctica: ANTARCTICA_SITES, rio: RIO_SITES, sanfrancisco: SANFRANCISCO_SITES, newyork: NEWYORK_SITES, london: LONDON_SITES, paris: PARIS_SITES, capetown: CAPETOWN_SITES, nairobi: NAIROBI_SITES, cairo: CAIRO_SITES, harbour: HARBOUR_SITES, factory: FACTORY_SITES, capital: CAPITAL_SITES }), AIRFIELD] : ISLAND_SITES;
 /** Finds a site by name. In the cities the island's own are still known, for the island scenes and missions that share the code. */
 export const site = (id: string): Site => {
   const s = SITES.find(v => v.id === id) ?? ISLAND_SITES.find(v => v.id === id);

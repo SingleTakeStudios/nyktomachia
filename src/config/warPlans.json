@@ -1,0 +1,8 @@
+{
+  "island": { "army": 4, "beam": 8, "gate": 14, "over": 9, "patrols": 5, "spires": 6 },
+  "big": { "army": 0, "beam": 5, "gate": 6, "over": 6, "patrols": 0, "spires": 2 },
+  "small": { "army": 0, "beam": 2, "gate": 3, "over": 3, "patrols": 0, "spires": 2 },
+  "single": { "army": 0, "beam": 0, "gate": 1, "over": 1, "patrols": 9, "spires": 0 },
+  "late": { "army": 0, "beam": 5, "gate": 6, "over": 6, "patrols": 0, "spires": 4 },
+  "quiet": { "army": 0, "beam": 0, "gate": 0, "over": 0, "patrols": 0, "spires": 0 }
+}

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { CITY, HALF_WORLD, WORLD_SIZE } from '../config.ts';
+import { CITY, HALF_WORLD, WORLD_SIZE, CAPITAL, FACTORY, THEIRS } from '../config.ts';
 import { cityMap } from './realcity/map.ts';
 import { TOWNS } from './layout.ts';
+import { frost } from './snow.ts';
 import { CELL, GRID, type WorldData } from './worldgen.ts';
 import { terrainPars, terrainColor } from '../shaders/index.ts';
 
@@ -100,10 +101,10 @@ export class Terrain {
 
   private buildMaterial(): THREE.MeshStandardMaterial {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
-    Object.assign(m.defines!, { GRID, HALF_WORLD: HALF_WORLD.toFixed(1), CELL: CELL.toFixed(1), TOWN_COUNT: TOWNS.length, ...(CITY ? { REAL_CITY: '' } : {}) });
+    Object.assign(m.defines!, { GRID, HALF_WORLD: HALF_WORLD.toFixed(1), CELL: CELL.toFixed(1), TOWN_COUNT: TOWNS.length, ...(CITY ? { REAL_CITY: '' } : {}), ...(THEIRS ? { THEIRS: FACTORY ? 'vec3(1.25, .82, .66)' : CAPITAL ? 'vec3(1.08, 1.02, 1.2)' : 'vec3(.95, 1.08, 1.02)' } : {}) });
     const rects = TOWNS.map(t => new THREE.Vector4(t.x, t.z, (t.cols * t.block) / 2, (t.rows * t.block) / 2));
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uRoad: { value: this.roadTex }, uTowns: { value: rects }, uNight: this.night, uPower: this.power, uCreep: this.creep, uCover: this.cover, uGround: { value: this.groundTex } });
+      Object.assign(s.uniforms, { uRoad: { value: this.roadTex }, uTowns: { value: rects }, uNight: this.night, uPower: this.power, uCreep: this.creep, uCover: this.cover, uGround: { value: this.groundTex }, uSnow: frost });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN2;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vN2 = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + terrainPars)

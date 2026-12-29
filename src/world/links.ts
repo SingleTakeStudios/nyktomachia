@@ -1,31 +1,31 @@
-import { CITY, FIRST, HALF_WORLD, REGION, REGIONS, WAR, type RegionId } from '../config.ts';
+import { RegionId } from '../core/enums.ts';
+export type { SmallShip } from '../core/region.ts';
+import { Region, type EdgePoint, type SmallShip } from '../core/region.ts';
+import { MAP, CITY, HALF_WORLD, REGION, WAR } from '../config.ts';
 import { FAR } from './mothership.ts';
 
 /** A way out of this region through the plasma wall. `to` is null where the next city has not been made yet. It is open from mission `from` on. */
-export interface Gate { to: RegionId | null; x: number; z: number; /** Half its width, in metres. */ half: number; from: number; /** The small mothership that has to fall first. */ ship?: string }
+export interface Gate { to: RegionId | null; x: number; z: number; /** Half its width, in metres. */ half: number; from: number; /** The small mothership that has to fall first. */ ship?: string; /** Only opens from the other side. */ inward?: true }
 
 /** The island's wall is a ring far out at sea; a city's stands on the edge of its map. */
-export const RING = 10600, EDGE = HALF_WORLD - 14, WALL_TOP = CITY ? 2200 : 3000, /** It goes on, hard to see, as high as anyone can fly. */ WALL_END = 6000;
+export const RING = 10600, EDGE = HALF_WORLD - 14, WALL_TOP = CITY ? 2200 : 3000, /** It goes on, hard to see, as high as anyone can fly. */ WALL_END = 21000;
 const away = Math.hypot(FAR.x, FAR.z);
-/** The journey is a chain: island, Athens, Thessaloniki, and one day a fourth place. Each gate lies in the direction of its neighbour. */
-const GATES: Record<RegionId, Gate[]> = {
-  island: [{ to: 'athens', x: (FAR.x / away) * RING, z: (FAR.z / away) * RING, half: 1300, from: WAR.gate }],
-  athens: [{ to: 'island', x: EDGE, z: 1230, half: 420, from: 0 }, { to: 'thessaloniki', x: -600, z: -EDGE, half: 420, from: WAR.gate, ship: 'athens_north' }],
-  thessaloniki: [{ to: 'athens', x: 300, z: EDGE, half: 420, from: 0 }, { to: null /* Xanthi, one day */, x: EDGE, z: -900, half: 420, from: Infinity }],
-};
-export const HERE = GATES[REGION];
-/** The small motherships inside the walls of a city, clear of the big one. `door` holds the way on, `sealed` cannot be hurt yet. */
-export interface SmallShip { id: string; x: number; y: number; z: number; r: number; door?: true; sealed?: true }
-const FLEETS: Record<RegionId, SmallShip[]> = {
-  island: [],
-  athens: [{ id: 'athens_north', x: -600, y: 640, z: -2080, r: 300, door: true }, { id: 'athens_east', x: 2040, y: 760, z: -1350, r: 260 }, { id: 'athens_south', x: 1940, y: 700, z: 1960, r: 280 }, { id: 'athens_west', x: -2030, y: 720, z: -1880, r: 250 }],
-  thessaloniki: [{ id: 'thess_east', x: 2080, y: 820, z: -900, r: 320, sealed: true }, { id: 'thess_north', x: 380, y: 760, z: -2040, r: 280 }, { id: 'thess_west', x: -1960, y: 660, z: -1820, r: 270 }, { id: 'thess_south', x: 1900, y: 700, z: 1780, r: 290 }],
-};
-export const FLEET = FLEETS[REGION];
+/** Every visit to Athens finds the same walls, gates and ships. */
+const PLACE = Region.of(CITY ? MAP : REGION);
+/** The gates of this region (`gates` in config/regions.json). The journey is a chain, and each gate lies in the direction of its neighbour. The first one leads back and is always open; the one with a `ship` leads on. In the last places nobody flies through a gate. */
+const onEdge = ({ side, at }: EdgePoint, out = EDGE) => (side === 'east' || side === 'west' ? { x: side === 'east' ? out : -out, z: at } : { x: at, z: side === 'south' ? out : -out });
+function gates(): Gate[] {
+  if (!CITY) return [{ to: RegionId.Athens, x: (FAR.x / away) * RING, z: (FAR.z / away) * RING, half: 1300, from: WAR.gate }];
+  const all = PLACE.spec.gates.map(({ to, side, at, ship, inward }): Gate => ({ to, ...onEdge({ side: side!, at: at! }), half: 420, from: ship ? WAR.gate : 0, ...(ship ? { ship } : {}), ...(inward ? { inward } : {}) }));
+  return all.length ? all : [{ to: null, x: 0, z: -EDGE, half: 420, from: Infinity }];
+}
+export const HERE = gates();
+export const FLEETS = Object.fromEntries(Region.all.map(r => [r.id, r.spec.fleet])) as Record<RegionId, SmallShip[]>;
+export const FLEET = FLEETS[PLACE.id];
 /** The door ships that must have fallen for anyone to be here, this far into the story. */
-export const passedDoors = (story: number) => REGIONS.flatMap((r, i) => { const next = REGIONS[i + 1]; return next && (story > FIRST[next] || REGIONS.indexOf(REGION) > i) ? FLEETS[r].filter(s => s.door).map(s => s.id) : []; });
+export const passedDoors = (story: number) => Region.all.flatMap(r => (r.next && (story > r.next.first || Region.of(REGION).index > r.index) && r.door ? [r.door.id] : []));
 /** The motherships that hold up the wall. They hover behind it, out of reach. */
-export const HOLDERS: { x: number; y: number; z: number; r: number }[] = CITY ? [{ x: EDGE + 520, y: 1000, z: REGION === 'athens' ? -1500 : 1500, r: 430 }, { x: REGION === 'athens' ? -EDGE - 520 : 1500, y: 1000, z: REGION === 'athens' ? 700 : -EDGE - 520, r: 430 }] : [0.95, 2.5, 5.3].map(a => ({ x: Math.sin(a) * (RING + 1300), y: 1500, z: Math.cos(a) * (RING + 1300), r: 1000 }));
+export const HOLDERS: { x: number; y: number; z: number; r: number }[] = CITY ? (Region.of(MAP).spec.holders ?? []).map(h => ({ ...onEdge(h, EDGE + 520), y: 10000, r: 430 })) : [0.95, 2.5, 5.3].map(a => ({ x: Math.sin(a) * (RING + 1300), y: 10000, z: Math.cos(a) * (RING + 1300), r: 1000 }));
 
 /** How far a point is beyond the wall (negative inside), and which way is out. */
 export function rim(x: number, z: number): { out: number; nx: number; nz: number } {
@@ -35,5 +35,5 @@ export function rim(x: number, z: number): { out: number; nx: number; nz: number
 export const gateAt = (x: number, z: number) => HERE.find(g => Math.hypot(g.x - x, g.z - z) < g.half);
 /** Where someone who comes from `from` enters, and which way they fly. */
 export function entrance(from: RegionId | null): { x: number; z: number; yaw: number } {
-  const g = HERE.find(v => v.to === from) ?? HERE[0]!, n = rim(g.x, g.z), d = CITY ? 260 : 900, x = g.x - n.nx * d, z = g.z - n.nz * d; return { x, z, yaw: Math.atan2(-x, -z) };
+  const g = HERE.find(v => v.to && from && Region.of(v.to).place === Region.of(from).place) ?? HERE[0]!, n = rim(g.x, g.z), d = CITY ? 260 : 900, x = g.x - n.nx * d, z = g.z - n.nz * d; return { x, z, yaw: Math.atan2(-x, -z) };
 }

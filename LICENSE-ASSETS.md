@@ -9,6 +9,7 @@ The assets below are licensed under the [Creative Commons Attribution 4.0 Intern
 - The models in `public/models/own/`
 - The music, sound effects and voice recordings in `public/audio/`
 - The story, characters, missions and dialogue, including `src/story/lines.json`, `src/story/lines.el.json` and the story text elsewhere in `src/`
+- The names and emblems of the invented courier firms, drawn in `src/world/livery.ts`
 - The screenshots in `docs/`, except for the third-party work visible in them
 
 ## How to credit

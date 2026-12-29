@@ -1,0 +1,6 @@
+{
+  "engine": { "name": "Van engine", "text": "+12% speed per level", "cost": [250, 500, 900] },
+  "plating": { "name": "Van plating", "text": "18% less damage per level", "cost": [250, 500, 900] },
+  "vest": { "name": "Courier vests", "text": "+20 max health for both", "cost": [300, 600, 1000] },
+  "bond": { "name": "Couples therapy", "text": "Bond fills 30% faster", "cost": [300, 600, 1000] }
+}

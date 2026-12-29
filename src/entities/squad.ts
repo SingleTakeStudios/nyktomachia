@@ -4,7 +4,7 @@ import type { Game } from '../game.ts';
 import type { Structure } from './aliens.ts';
 import { Npc } from './npc.ts';
 
-export interface SquadOrder { n: number; who: 'army' | 'locals'; /** Drakos comes along in person. */ lead?: boolean }
+export interface SquadOrder { n: number; who: 'army' | 'locals' | /** Those of the aliens who came over to us. */ 'kin'; /** Drakos comes along in person. */ lead?: boolean }
 
 /** An allied fighter: keeps near the player when the player is on foot, otherwise holds the post, and attacks whatever is in sight. */
 export class Soldier extends Npc {
@@ -31,11 +31,11 @@ export class Soldier extends Npc {
 
 /** Soldiers and volunteers who fight beside the couple at the big objectives. */
 export class Squad {
-  readonly list: Soldier[] = []; private game: Game;
+  readonly list: Soldier[] = []; private game: Game; /** Set by `kin.ts` users: makes an allied alien. */ static kin: (typeof Soldier) | null = null;
   constructor(game: Game) { this.game = game; }
   clear() { for (const s of this.list) s.dispose(); this.list.length = 0; }
-  add(model: string, x: number, z: number, yaw: number): Soldier { [x, z] = this.game.world.outdoors(x, z); const p = { x, y: this.game.world.height(x, z), z }; this.game.world.collision.resolve(p, 0.5, 1.75); const s = new Soldier(this.game, model, p.x, p.z, yaw, this.list.length); s.arm(WEAPONS.rifle); this.list.push(s); return s; }
+  add(model: string, x: number, z: number, yaw: number, kin = false): Soldier { [x, z] = this.game.world.outdoors(x, z); const p = { x, y: this.game.world.height(x, z), z }; this.game.world.collision.resolve(p, 0.5, 1.75); const s = new (kin && Squad.kin ? Squad.kin : Soldier)(this.game, model, p.x, p.z, yaw, this.list.length); s.arm(WEAPONS.rifle); this.list.push(s); return s; }
   /** Puts a squad on a line across `yaw`, centred on a point. */
-  deploy(o: SquadOrder, x: number, z: number, yaw: number) { for (let i = 0; i < o.n; i++) { const k = (i - (o.n - 1) / 2) * 2.6; this.add(o.lead && i === 0 ? SERGEANT : o.who === 'army' ? SOLDIERS[i % SOLDIERS.length]! : PEDESTRIANS[(i * 3 + 2) % PEDESTRIANS.length]!, x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, yaw); } }
+  deploy(o: SquadOrder, x: number, z: number, yaw: number) { for (let i = 0; i < o.n; i++) { const k = (i - (o.n - 1) / 2) * 2.6; this.add(o.lead && i === 0 ? SERGEANT : o.who === 'army' ? SOLDIERS[i % SOLDIERS.length]! : PEDESTRIANS[(i * 3 + 2) % PEDESTRIANS.length]!, x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, yaw, o.who === 'kin'); } }
   update(dt: number) { for (let i = this.list.length - 1; i >= 0; i--) { const s = this.list[i]!; if (s.pos.distanceTo(this.game.player.pos) > 230) { s.dispose(); this.list.splice(i, 1); } else s.update(dt); } }
 }

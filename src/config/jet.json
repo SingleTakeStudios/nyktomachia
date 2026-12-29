@@ -1,0 +1,35 @@
+{
+  "jet": {
+    "name": "Ikaros Fighter",
+    "model": "jet",
+    "scale": 1,
+    "bike": false,
+    "length": 16,
+    "width": 10.4,
+    "height": 2.3,
+    "wheelbase": 6.2,
+    "wheelRadius": 0.33,
+    "seatY": 0.75,
+    "seatX": 0,
+    "seatZ": 3,
+    "power": 27,
+    "top": 285,
+    "grip": 10,
+    "health": 900,
+    "mass": 8,
+    "air": true
+  },
+  "flyer": { "name": "Harbour Swallow", "model": "alienjet", "length": 12, "width": 12.8 },
+  "speeds": {
+    "island": { "idle": 95, "cruise": 175, "fast": 285, "boost": 430, "hyper": 2050, "liftOff": 62, "ceiling": 1250, "edge": 11200 },
+    "city": { "idle": 48, "cruise": 95, "fast": 170, "boost": 300, "hyper": 850, "liftOff": 45, "ceiling": 1100, "edge": 3700 }
+  },
+  "top": 20000,
+  "mach": 340,
+  "weapons": {
+    "cannon": { "every": 0.07, "damage": 24, "range": 1700, "assist": 0.085 },
+    "rockets": { "rack": 8, "reload": 2.6, "damage": 340, "cone": 0.3, "range": 3200, "turn": 3.4 },
+    "laser": { "damage": 520, "range": 2700, "assist": 0.075, "last": 5, "refill": 3.6, "restart": 0.3 }
+  },
+  "mothership": { "generators": 4, "core": 5200, "fighters": 10 }
+}

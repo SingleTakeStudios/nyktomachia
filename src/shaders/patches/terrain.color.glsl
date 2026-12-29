@@ -29,7 +29,11 @@ float urban = 0.;
 col = mix(grass, rock, smoothstep(.16, .30, slope + n2 * .08)); // no beaches in a city
 float gk = floor(texture2D(uGround, (p + (vec2(n3, n2) - .5) * 3.4) / (2. * HALF_WORLD) + .5).r * 255. + .5); // the codes of realcity/map.ts
 float steep = smoothstep(.10, .24, slope + n2 * .05), marble = step(2.5, gk) * step(gk, 3.5);
-if (gk < .5 || gk > 4.5) { // cast paving, patched for decades
+if (gk > 5.5) { // the ice of a river: dark glass with cracks, and what the wind left on it
+  float crack = smoothstep(.028, .0, abs(vfbm(p * .045 + n2) - .5)) + .6 * smoothstep(.02, .0, abs(vfbm(p * .16) - .47)) * (1. - smoothstep(60., 200., dist));
+  col = mix(vec3(.10,.19,.26) * (.75 + .6 * n2), vec3(.62,.76,.84), clamp(crack, 0., 1.) * .75);
+  gRough = .22;
+} else if (gk < .5 || gk > 4.5) { // cast paving, patched for decades
   vec2 slab = abs(fract(p * .4) - .5);
   float seam = smoothstep(.47, .5, max(slab.x, slab.y)) * (1. - smoothstep(20., 60., dist));
   col = mix(vec3(.31,.295,.27) * (.78 + .45 * n2) * (1. - .25 * seam), rock, steep * .7);
@@ -105,6 +109,17 @@ if (d < 30.) {
   gRough = mix(gRough, .78, road);
 }
 
+#ifdef REAL_CITY
+if (uSnow > .003) { // thin where the ground is steep, worn off in the lanes, and gone in patches as it melts
+  float drift = smoothstep(.62, .30, slope) * smoothstep(1.02 - uSnow, 1.32 - uSnow, .30 + n2 * .5 + n1 * .35);
+  float lane = (1. - smoothstep(hw - .9, hw + .1, d)) * step(d, 30.), track = smoothstep(1.0, .35, abs(d - hw * .5));
+  drift *= 1. - lane * mix(.45, .93, track);
+  if (gk > 5.5) drift *= smoothstep(.46, .62, n1 * .7 + n2 * .3);
+  col = mix(col, vec3(.66,.71,.78) * (.92 + .1 * n3 + .06 * n2), drift * .94);
+  gRough = mix(gRough, .8, drift);
+}
+#endif
+
 for (int i = 0; i < 4; i++) {
   vec4 k = uCreep[i];
   float q = distance(p, k.xy);
@@ -116,4 +131,7 @@ for (int i = 0; i < 4; i++) {
 }
 
 col *= 1. - uCover.w * .72 * smoothstep(uCover.z * 1.06, uCover.z * .9, distance(p, uCover.xy));
+#ifdef THEIRS
+col = mix(vec3(dot(col, vec3(.3, .55, .15))), col, .35) * THEIRS;
+#endif
 diffuseColor.rgb = col;

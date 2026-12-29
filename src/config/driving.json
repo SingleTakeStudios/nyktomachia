@@ -1,0 +1,1 @@
+{ "nitro": { "speedKmh": 500, "power": 3.6, "burn": 4.5, "refill": 9, "endless": true }, "brake": { "pedal": 44, "perSpeed": 0.35, "hand": 18 }, "gravity": 15 }

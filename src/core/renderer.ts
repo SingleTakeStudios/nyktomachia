@@ -32,7 +32,7 @@ export class Renderer {
     this.bloom.enabled = q.bloom; this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, hurt: { value: 0 }, over: { value: 0 }, fade: { value: 0 }, veil: { value: 0 }, rush: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, hurt: { value: 0 }, over: { value: 0 }, fade: { value: 0 }, veil: { value: 0 }, rush: { value: 0 }, mute: { value: 0 } },
       vertexShader: gradeVert,
       fragmentShader: gradeFrag,
     });
@@ -41,8 +41,8 @@ export class Renderer {
   }
   /** Shows another scene in place of the island; null goes back. */
   stage(scene: THREE.Scene | null) { this.view.scene = scene ?? this.home; }
-  set(name: 'hurt' | 'over' | 'fade' | 'veil' | 'rush', v: number) { this.grade.uniforms[name]!.value = v; }
-  get(name: 'hurt' | 'over' | 'fade' | 'veil' | 'rush'): number { return this.grade.uniforms[name]!.value as number; }
+  set(name: 'hurt' | 'over' | 'fade' | 'veil' | 'rush' | 'mute', v: number) { this.grade.uniforms[name]!.value = v; }
+  get(name: 'hurt' | 'over' | 'fade' | 'veil' | 'rush' | 'mute'): number { return this.grade.uniforms[name]!.value as number; }
   resize() {
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 2) * (this.quality.pixelRatio / 1.5) * this.scale;
     this.gl.setPixelRatio(pr); this.gl.setSize(w, h); this.composer.setPixelRatio(pr); this.composer.setSize(w, h);

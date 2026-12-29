@@ -1,5 +1,5 @@
+import { Source } from './enums.ts';
 import type { Vector3 } from 'three';
-import type { Source } from '../entities/foe.ts';
 
 /** Every cross-system message in the game. Systems never call each other for side effects like score or banter; they emit. */
 export interface GameEvents {
@@ -15,7 +15,7 @@ export interface GameEvents {
   vehicleCrash: { impact: number };
   vehicleAirtime: { seconds: number };
   pedHit: { pos: Vector3 };
-  shotFired: { pos: Vector3; loud: number };
+  shotFired: { pos: Vector3; loud: number; by: Source };
   explosion: { pos: Vector3; radius: number };
   delivery: { tip: number };
   pickup: { kind: string };

@@ -1,28 +1,31 @@
+import music from '../config/music.json' with { type: 'json' };
 import type { Vector3 } from 'three';
 import type { Settings } from '../core/save.ts';
 import { clamp } from '../core/math.ts';
 
 /** Loop lengths of the unpadded songs; MP3 adds silence, so loop points are explicit. */
-const LOOPS: Record<string, number> = { menu: 41.74, radio_sunny: 35.56, radio_lofi: 36.92, combat: 27.83, dread: 64, finale: 32, battle: 50.53, titan: 45.71, farewell: 61.94, stealth: 40, athens: 65.45, radio_rebetiko: 51.43 };
+const LOOPS: Record<string, number> = music.loops;
 
 /** WebAudio mixer: music with crossfades, ducked under voice; pooled positional effects; synthesised engines. */
 export class Audio {
   readonly ctx = new AudioContext();
-  private master = this.ctx.createGain(); private music = this.ctx.createGain(); private duck = this.ctx.createGain(); private voice = this.ctx.createGain(); private sfx = this.ctx.createGain();
+  private master = this.ctx.createGain(); private music = this.ctx.createGain(); private duck = this.ctx.createGain(); private voice = this.ctx.createGain(); private sfx = this.ctx.createGain(); private wool = this.ctx.createBiquadFilter(); private soft = this.ctx.createGain(); private still = -1;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private song: { name: string; gain: GainNode; src: AudioBufferSourceNode } | null = null; private wanted = '';
   private listener = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
   private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private skid: GainNode | null = null; private speaking: AudioBufferSourceNode | null = null; private recent = new Map<string, number>();
+  private skid: GainNode | null = null; private ear = this.ctx.createAnalyser(); private heard = new Float32Array(2048); private speaking: AudioBufferSourceNode | null = null; private recent = new Map<string, number>();
 
   constructor() {
     const limiter = this.ctx.createDynamicsCompressor(); limiter.threshold.value = -9; limiter.ratio.value = 8;
     this.master.connect(limiter).connect(this.ctx.destination);
-    this.music.connect(this.duck).connect(this.master); this.voice.connect(this.master); this.sfx.connect(this.master);
+    this.music.connect(this.duck).connect(this.master); this.voice.connect(this.master); this.wool.type = 'lowpass'; this.wool.frequency.value = 20000; this.sfx.connect(this.wool).connect(this.soft).connect(this.master);
     const wake = () => void this.ctx.resume();
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake);
   }
   apply(s: Settings) { this.master.gain.value = s.master; this.music.gain.value = s.music * 0.6; this.voice.gain.value = s.voice * 1.25; this.sfx.gain.value = s.sfx * 0.7; }
+  /** 0 is the world as it sounds; at 1 every effect comes from far away, through wool. */
+  muffle(k: number) { if (Math.abs(k - this.still) < 0.01) return; this.still = k; const t = this.ctx.currentTime; this.wool.frequency.setTargetAtTime(20000 * (900 / 20000) ** k, t, 0.1); this.soft.gain.setTargetAtTime(1 - 0.5 * k, t, 0.1); }
   private buffer(path: string): Promise<AudioBuffer | null> {
     let p = this.buffers.get(path);
     if (!p) this.buffers.set(path, (p = fetch(`audio/${path}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`)))).then(b => this.ctx.decodeAudioData(b)).catch(e => { console.warn(`Audio "${path}" unavailable:`, e); return null; })));
@@ -70,9 +73,14 @@ export class Audio {
     const b = await this.buffer(`voice/${file}`);
     this.hush();
     if (!b) return 0;
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.voice); s.start(); this.speaking = s;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.voice); s.connect(this.ear); s.start(); this.speaking = s;
     const t = this.ctx.currentTime; this.duck.gain.cancelScheduledValues(t); this.duck.gain.setTargetAtTime(0.35, t, 0.1); this.duck.gain.setTargetAtTime(1, t + b.duration, 0.4);
     return b.duration;
+  }
+  /** How loud the voice is at this moment, 0 to 1, whatever the volume is set to: mouths move with it. Null while no sound can be heard at all. */
+  mouth(): number | null {
+    if (this.ctx.state !== 'running') return null;
+    this.ear.getFloatTimeDomainData(this.heard); let e = 0; for (const x of this.heard) e += x * x; return Math.min(1, Math.sqrt(e / this.heard.length) * 7);
   }
   hush() { try { this.speaking?.stop(); } catch { /* already ended */ } this.speaking = null; }
 

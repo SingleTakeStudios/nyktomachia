@@ -1,4 +1,4 @@
-import { CITY } from '../config.ts';
+import { CITY, HALF_WORLD } from '../config.ts';
 import { cityMap } from './realcity/map.ts';
 import { RURAL_ROADS, TOWNS, cornerOf, townOrigin } from './layout.ts';
 
@@ -141,6 +141,13 @@ export class RoadNetwork {
     const at = { x: 0, z: 0, dx: 0, dz: 0 }, point = (d: number): RoutePoint => { this.sample(e, e.a, d, at); return [at.x, at.z, e.half, +e.urban]; }, mid: RoutePoint[] = [], p = e.pts, lo = Math.min(d0, d1) + 1, hi = Math.max(d0, d1) - 1;
     for (let i = 0, run = 0; i < p.length; i += 2) { if (i) run += Math.hypot(p[i]! - p[i - 2]!, p[i + 1]! - p[i - 1]!); if (run > lo && run < hi) mid.push([p[i]!, p[i + 1]!, e.half, +e.urban]); }
     return [point(d0), ...(d0 <= d1 ? mid : mid.reverse()), point(d1)];
+  }
+
+  /** Closes the streets that something stands in, such as a monument drawn larger than it is: traffic keeps out, and nobody is sent that way unless there is no other. */
+  shut(blocked: (x: number, z: number) => boolean) {
+    const at = { x: 0, z: 0, dx: 0, dz: 0 }; let n = 0;
+    for (const e of this.edges) if (!e.walk) for (let d = 1; d < e.len; d += 1.5) { this.sample(e, e.a, d, at); if (Math.max(Math.abs(at.x), Math.abs(at.z)) < HALF_WORLD - 10 && blocked(at.x, at.z)) { e.walk = true; n++; break; } }
+    return n;
   }
 
   /** What a metre of this street costs a driver who enters it at `n`: alleys, footpaths and the wrong way up a one-way street are for when there is nothing better. */

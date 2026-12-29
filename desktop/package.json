@@ -1,0 +1,17 @@
+{
+  "name": "nyktomachia-desktop",
+  "productName": "Nyktomachia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "(MIT AND CC-BY-4.0)",
+  "description": "Nyktomachia as an app that plays without a browser and without the internet.",
+  "main": "main.mjs",
+  "scripts": {
+    "build": "npm --prefix .. run build && node pack.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.3"
+  }
+}

@@ -12,7 +12,7 @@ const HANDS = new THREE.Vector3(0, 0.92, 0.42), PASS = 0.55;
 /** Somebody waiting at the door for their parcel. */
 export class Customer extends Npc {
   readonly who: Recipient; private readonly home: number; private t = 0; private item: THREE.Object3D | null = null; private from = new THREE.Vector3(); private greeted = false; private waited = 0; private way = 1; private readonly scary: boolean;
-  constructor(game: Game, who: Recipient, x: number, z: number, yaw: number, scary: boolean) { super(game, who.model, x, z, yaw); this.who = who; this.home = yaw; this.firm = true; this.scary = scary; }
+  constructor(game: Game, who: Recipient, x: number, z: number, yaw: number, scary: boolean) { super(game, who.model, x, z, yaw, game.world.collision.perch(x, z)); this.who = who; this.home = yaw; this.firm = true; this.scary = scary; }
   get served() { return this.t > 0; }
   private get hello() { return this.who.hello; }
   private get nudge(): LineId | undefined { return this.who.role === 'civ_f' ? 'n_f' : this.who.role === 'civ_m' ? 'n_m' : undefined; }
@@ -61,8 +61,10 @@ export class Customers {
   /** Makes sure somebody is waiting behind the drop-off point. `yaw` is the way they face. */
   expect(who: Recipient, x: number, z: number, yaw: number, scary = false) {
     const g = this.game; if (this.at(x, z)) return; for (const c of [...this.list]) if (!c.served) this.remove(c);
-    const p = { x: x - Math.sin(yaw) * 1.15, y: 0, z: z - Math.cos(yaw) * 1.15 }; p.y = g.world.height(p.x, p.z); g.world.collision.resolve(p, 0.4, 1.75); this.list.push(new Customer(g, who, p.x, p.z, yaw, scary));
+    const p = { x: x - Math.sin(yaw) * 1.15, y: 0, z: z - Math.cos(yaw) * 1.15 }; p.y = g.world.collision.perch(p.x, p.z); g.world.collision.resolve(p, 0.4, 1.75); this.list.push(new Customer(g, who, p.x, p.z, yaw, scary));
   }
+  /** Whether somebody stands there and waits. The van may have been parked on the marker, and then the person beside it is what counts. */
+  waiting(x: number, z: number) { return !!this.at(x, z); }
   /** True once the player is close enough to hand something over. Standing on the marker always is, even where a wall pushed the recipient aside. */
   reach(x: number, z: number) { const c = this.at(x, z), p = this.game.player.pos; return !c || Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < Math.max(1.7, Math.hypot(c.pos.x - x, c.pos.z - z) + 0.6); }
   /** Hands over the item. Returns false if nobody is there to take it. */

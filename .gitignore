@@ -4,3 +4,5 @@ dist
 tests/e2e/shots
 assets-src/tmp
 .env
+shots
+desktop/out

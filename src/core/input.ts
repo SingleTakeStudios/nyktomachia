@@ -1,9 +1,9 @@
-export type Action = 'jump' | 'run' | 'roll' | 'use' | 'reload' | 'grenade' | 'overdrive' | 'swap' | 'map' | 'pause' | 'horn' | 'radio' | 'next' | 'prev' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'orders' | 'handbrake' | 'nitro' | 'hyper';
+import { Action } from './enums.ts';
 const KEYS: Record<string, Action[]> = {
-  Space: ['jump', 'handbrake'], ShiftLeft: ['run', 'nitro'], ShiftRight: ['run', 'nitro'], KeyC: ['roll'], KeyE: ['use'], KeyF: ['use'], KeyR: ['reload', 'radio'], KeyG: ['grenade'], KeyQ: ['overdrive'], Tab: ['swap'],
-  KeyM: ['map'], Escape: ['pause'], KeyP: ['pause'], KeyH: ['horn'], Digit1: ['w1'], Digit2: ['w2'], Digit3: ['w3'], Digit4: ['w4'], Digit5: ['w5'], KeyX: ['orders'], ControlLeft: ['hyper'], ControlRight: ['hyper'], KeyV: ['hyper'],
+  Space: [Action.Jump, Action.Handbrake], ShiftLeft: [Action.Run, Action.Nitro], ShiftRight: [Action.Run, Action.Nitro], KeyC: [Action.Roll], KeyE: [Action.Use], KeyF: [Action.Use], KeyR: [Action.Reload, Action.Radio], KeyG: [Action.Grenade], KeyQ: [Action.Overdrive], Tab: [Action.Swap],
+  KeyM: [Action.Map], Escape: [Action.Pause], KeyP: [Action.Pause], KeyH: [Action.Horn], Digit1: [Action.Weapon1], Digit2: [Action.Weapon2], Digit3: [Action.Weapon3], Digit4: [Action.Weapon4], Digit5: [Action.Weapon5], KeyX: [Action.Orders], ControlLeft: [Action.Hyper], ControlRight: [Action.Hyper], KeyV: [Action.Hyper],
 };
-const PAD: Partial<Record<number, Action[]>> = { 0: ['jump', 'handbrake'], 1: ['roll', 'nitro'], 2: ['reload', 'radio', 'hyper'], 3: ['use'], 4: ['prev'], 5: ['grenade'], 8: ['map'], 9: ['pause'], 10: ['run'], 11: ['overdrive'], 12: ['swap'], 13: ['orders'], 14: ['horn'], 15: ['next'] };
+const PAD: Partial<Record<number, Action[]>> = { 0: [Action.Jump, Action.Handbrake], 1: [Action.Roll, Action.Nitro], 2: [Action.Reload, Action.Radio, Action.Hyper], 3: [Action.Use], 4: [Action.Previous], 5: [Action.Grenade], 8: [Action.Map], 9: [Action.Pause], 10: [Action.Run], 11: [Action.Overdrive], 12: [Action.Swap], 13: [Action.Orders], 14: [Action.Horn], 15: [Action.Next] };
 
 /** Keyboard + mouse + gamepad merged into one device-neutral state, sampled once per frame. */
 export class Input {
@@ -29,10 +29,10 @@ export class Input {
     canvas.addEventListener('mousedown', e => { if (!this.locked) this.lock(); else this.buttons |= 1 << e.button; });
     addEventListener('mouseup', e => { this.buttons &= ~(1 << e.button); });
     addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('wheel', e => { if (!this.locked) return; if (e.ctrlKey) e.preventDefault(); this.queued.add(e.deltaY > 0 ? 'next' : 'prev'); }, { passive: false });
+    addEventListener('wheel', e => { if (!this.locked) return; if (e.ctrlKey) e.preventDefault(); this.queued.add(e.deltaY > 0 ? Action.Next : Action.Previous); }, { passive: false });
     document.addEventListener('pointerlockchange', () => {
       const now = document.pointerLockElement === canvas;
-      if (this.locked && !now && this.enabled) this.queued.add('pause'); // browser swallowed Esc
+      if (this.locked && !now && this.enabled) this.queued.add(Action.Pause); // browser swallowed Esc
       this.locked = now; this.buttons = 0;
     });
   }

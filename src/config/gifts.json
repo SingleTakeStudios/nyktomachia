@@ -1,0 +1,81 @@
+[
+  { "from": "athens", "who": "Irini", "name": "Conductor's First Aid Box", "text": "Both of you: +10 health", "line": "gift_athens", "perks": { "health": 10 } },
+  {
+    "from": "thessaloniki",
+    "who": "Stratos",
+    "name": "Tugboat Plates",
+    "text": "The van takes 15% less damage",
+    "line": "gift_thessaloniki",
+    "perks": { "plating": 0.15 }
+  },
+  { "from": "serres", "who": "Fotini", "name": "Sunday Carburettor", "text": "The van is 10% stronger", "line": "gift_serres", "perks": { "engine": 0.1 } },
+  { "from": "xanthi", "who": "Iordanis", "name": "Two Hearing Aids", "text": "A translator for every language in the world, one ear each" },
+  {
+    "from": "istanbul",
+    "who": "Captain Leyla",
+    "name": "Lighthouse Sight",
+    "text": "Guard AR: a third more accurate, and 20% more range",
+    "line": "gift_istanbul",
+    "guns": { "rifle": { "spread": 0.67, "range": 1.2 } }
+  },
+  { "from": "moscow", "who": "Vera", "name": "Clockwork Loader", "text": "All guns reload 20% faster", "line": "gift_moscow", "guns": { "all": { "reload": 0.8 } } },
+  {
+    "from": "tbilisi",
+    "who": "Lali",
+    "name": "Thirty Year Postbag",
+    "text": "All guns: 25% more ammo to carry",
+    "line": "gift_tbilisi",
+    "guns": { "all": { "maxAmmo": 1.25 } }
+  },
+  {
+    "from": "dubai",
+    "who": "Noor",
+    "name": "Crane Spring",
+    "text": "Loud Parcel: two more shells in the drum",
+    "line": "gift_dubai",
+    "guns": { "launcher": { "mag": 1.3333333333333333 } }
+  },
+  { "from": "mumbai", "who": "Asha", "name": "The Third Lunch Box", "text": "Both of you: +10 health", "line": "gift_mumbai", "perks": { "health": 10 } },
+  { "from": "shanghai", "who": "Wen", "name": "Kite Reel", "text": "Farm Pump: fires 20% faster", "line": "gift_shanghai", "guns": { "shotgun": { "rate": 1.2 } } },
+  {
+    "from": "tokyo",
+    "who": "Haru",
+    "name": "Unclaimed Battery",
+    "text": "Arc Caster: a third more charge, and 15% more damage",
+    "line": "gift_tokyo",
+    "guns": { "arc": { "mag": 1.3333333333333333, "damage": 1.15 } }
+  },
+  {
+    "from": "sydney",
+    "who": "Merle",
+    "name": "New Year's Powder",
+    "text": "Loud Parcel: 20% more damage",
+    "line": "gift_sydney",
+    "guns": { "launcher": { "damage": 1.2 } }
+  },
+  { "from": "antarctica", "who": "Halvor", "name": "Two Knitted Jumpers", "text": "Both of you: +10 health", "line": "gift_antarctica", "perks": { "health": 10 } },
+  { "from": "rio", "who": "Jussara", "name": "The Smallest Drum", "text": "Bond fills 25% faster", "line": "gift_rio", "perks": { "bond": 0.25 } },
+  {
+    "from": "sanfrancisco",
+    "who": "Iracema",
+    "name": "Bridge Painter's Belt",
+    "text": "You can carry two more grenades",
+    "line": "gift_sanfrancisco",
+    "perks": { "pockets": 10 }
+  },
+  { "from": "newyork", "who": "Sal", "name": "Pizza Bag", "text": "Parcels suffer only half as much on the road", "line": "gift_newyork", "perks": { "bumps": 0.5 } },
+  { "from": "london", "who": "Vinnie", "name": "Number Eleven Bumper", "text": "The van takes 15% less damage", "line": "gift_london", "perks": { "plating": 0.15 } },
+  { "from": "paris", "who": "Colette", "name": "A Padlock With Two Names", "text": "Bond fills 25% faster", "line": "gift_paris", "perks": { "bond": 0.25 } },
+  {
+    "from": "capetown",
+    "who": "Thandi",
+    "name": "Noon Gun Brass",
+    "text": "Farm Pump: 20% more damage",
+    "line": "gift_capetown",
+    "guns": { "shotgun": { "damage": 1.2 } }
+  },
+  { "from": "nairobi", "who": "Kamau", "name": "Ranger's Barrel", "text": "Patrol 9: 40% more damage", "line": "gift_nairobi", "guns": { "pistol": { "damage": 1.4 } } },
+  { "from": "cairo", "who": "Layla", "name": "Splinter of Starlight", "text": "Guard AR: 15% more damage", "line": "gift_cairo", "guns": { "rifle": { "damage": 1.15 } } },
+  { "from": "capital", "who": "Tak", "name": "Harbour Swallow", "text": "A flyer for the sky of the other world. It waits in the pause menu there" },
+  { "from": "capital", "who": "Eldri", "name": "The Round One", "text": "A ship for the road between the worlds. Pick a place on the world map" }
+]

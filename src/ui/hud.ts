@@ -1,18 +1,19 @@
+import { HeroId } from '../core/enums.ts';
 import * as THREE from 'three';
 import { JET_WEAPONS } from '../combat/airWar.ts';
 import { MACH } from '../entities/flight.ts';
-import type { HeroId } from '../config.ts';
 import type { Game } from '../game.ts';
 import { PER_LEVEL, RANKS, insignia } from '../core/ranks.ts';
 import { euros, keys, t } from '../i18n/i18n.ts';
 import { placeName } from '../world/layout.ts';
+import { streetAt, streetName, type Street } from '../world/streets.ts';
 import { MapView } from './map.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** In-game overlay. Reads game state every frame and only touches the DOM when a value changed. */
 export class Hud {
-  readonly map: MapView; private game: Game; private cache = new Map<string, string>(); private hintT = 0; private placeT = 0; private place = ''; private bannerT = 0; private hitT = 0; private v = new THREE.Vector3(); private warnT = 0; private promoT = 0;
+  readonly map: MapView; private game: Game; private cache = new Map<string, string>(); private hintT = 0; private placeT = 0; private place = ''; private street: Street | null = null; private bannerT = 0; private hitT = 0; private v = new THREE.Vector3(); private warnT = 0; private promoT = 0;
   constructor(game: Game) { this.game = game; this.map = new MapView(game, $<HTMLCanvasElement>('radar'), $<HTMLCanvasElement>('bigmap')); game.events.on('toast', e => this.toast(e.text, e.tone)); game.events.on('checkpoint', () => this.toast(t('Checkpoint reached'), 'info')); }
   show(on: boolean) { $('hud').classList.toggle('on', on); }
   private set(id: string, prop: 'text' | 'html' | 'width' | 'class' | 'transform', val: string) { const k = id + prop; if (this.cache.get(k) === val) return; this.cache.set(k, val); const e = $(id); if (prop === 'text') e.textContent = val; else if (prop === 'html') e.innerHTML = val; else if (prop === 'width') e.style.width = val; else if (prop === 'class') e.className = val; else e.style.transform = val; }
@@ -36,7 +37,7 @@ export class Hud {
   update(dt: number) {
     const g = this.game, p = g.player, a = g.arsenal, ms = g.missions, v = p.vehicle; this.map.update(dt);
     if ((this.hintT -= dt) < 0) $('hint').classList.remove('on'); if ((this.bannerT -= dt) < 0) $('banner').className = ''; if ((this.hitT -= dt) < 0) this.set('cross-hit', 'class', ''); if ((this.warnT -= dt) < 0) this.set('warn', 'text', '');
-    if ((this.placeT -= dt) < 0) { this.placeT = 0.5; const n = g.deck.on ? t('Mothership') : t(placeName(p.pos.x, p.pos.z)); if (n !== this.place) { this.place = n; this.set('place', 'text', n); const e = $('place'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
+    if ((this.placeT -= dt) < 0) { this.placeT = 0.5; this.street = g.deck.on || g.air.flying || p.canopy ? null : streetAt(this.map.streets, p.pos.x, p.pos.z, this.street); this.set('street', 'text', this.street && !g.wordless ? streetName(this.street) : ''); const n = g.deck.on ? t('Mothership') : g.orbit?.on ? t('Space') : g.wordless ? '· · ·' : t(placeName(p.pos.x, p.pos.z)); if (n !== this.place) { this.place = n; this.set('place', 'text', n); const e = $('place'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
     this.set('hp', 'width', `${(p.health / p.maxHealth) * 100}%`); this.set('ar', 'width', `${p.armor}%`); this.set('hpbox', 'class', p.health < 30 ? 'low' : ''); this.set('me-name', 'text', p.name);
     const c = g.career; if ((this.promoT -= dt) < 0) $('promo').className = ''; this.set('rank', 'class', c.enlisted ? 'on' : ''); if (c.enlisted) { const w = c.now; this.set('rank-i', 'html', insignia(w.level)); this.set('rank-n', 'text', t(w.rank)); this.set('rank-l', 'text', `${t('Level {n}', { n: w.level })}${w.need ? `, ${w.into}/${w.need} XP` : ''}`); this.set('rank-x', 'text', c.recent ? `+${c.recent}` : ''); this.set('rank-p', 'width', `${w.need ? (w.into / w.need) * 100 : 100}%`); }
     this.set('mate-name', 'text', g.partner.down ? t('{name} is down', { name: g.partner.name }) : g.partner.name); this.set('mate-hp', 'width', `${(g.partner.health / g.partner.maxHealth) * 100}%`); this.set('mate', 'class', g.partner.down ? 'down' : ''); this.set('bond', 'width', `${g.bond}%`); this.set('bondbox', 'class', g.bond >= 100 ? 'full' : g.overdrive > 0 ? 'burn' : '');
@@ -44,11 +45,11 @@ export class Hud {
     this.set('threat', 'html', g.invaded ? Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.round(g.aliens.threat) ? 'on' : ''}"></i>`).join('') : ''); this.set('gun', 'class', a.unarmed ? 'off' : '');
     if (!a.unarmed) { this.set('gun-name', 'text', t(a.spec.name)); this.set('gun-ammo', 'html', a.reloading > 0 ? t('reloading') : g.overdrive > 0 ? t('free') : `${a.loaded[a.current]}<small>${a.reserve[a.current]}</small>`); this.set('nades', 'text', a.grenades ? `${t('Grenades')} ${a.grenades}` : ''); }
     this.set('speed', 'class', v ? 'on' : ''); if (v) { this.set('speed-n', 'text', String(Math.round(Math.abs(v.speed) * 3.6))); this.set('speed-v', 'text', v.spec.air && v.speed > MACH ? t('Mach {n}', { n: (v.speed / MACH).toFixed(1) }) : t(v.spec.name)); this.set('speed-hp', 'width', `${Math.max(0, (v.health / v.spec.health) * 100)}%`); this.set('nitro-n', 'width', `${v.nitro.tank * 100}%`); this.set('nitro', 'class', v.nitro.on ? 'on' : v.nitro.tank < 0.08 ? 'dry' : ''); }
-    const o = ms.objective, way = v?.spec.air ? this.map.waypoint : null, on = way || !g.air.flying || ms.goal ? null : g.borders.onward, goal = way ? { x: way[0], z: way[1], r: 0 } : on ? { ...on, r: 0 } : ms.goal, d = goal ? Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) : 0; this.set('obj', 'text', o); this.set('obj-d', 'text', goal && d > 6 ? (d > 950 ? `${(d / 1000).toFixed(1)} ${t('km')}` : `${Math.round(d / 5) * 5} ${t('m')}`) : '');
-    this.set('timer', 'text', ms.timer > 0 ? `${Math.floor(ms.timer / 60)}:${String(Math.floor(ms.timer % 60)).padStart(2, '0')}` : ''); this.set('timer', 'class', ms.timer > 0 && ms.timer < 15 ? 'hot' : ''); this.set('cond', 'text', ms.showCondition ? `${t('Parcel')} ${Math.round(ms.condition)}%` : '');
+    const o = ms.objective, way = v?.spec.air ? this.map.waypoint : null, on = way || !g.air.flying || ms.goal ? null : g.borders.onward, goal = way ? { x: way[0], z: way[1], r: 0 } : on ? { ...on, r: 0 } : ms.goal, d = goal ? Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) * (g.reach?.far ?? 1) : 0; this.set('obj', 'text', g.memory?.fade(o) ?? o); this.set('obj-d', 'text', goal && d > 6 && !g.memory?.lost ? (d > 950 ? `${(d / 1000).toFixed(1)} ${t('km')}` : `${Math.round(d / 5) * 5} ${t('m')}`) : '');
+    this.set('timer', 'text', ms.timer > 0 ? `${Math.floor(ms.timer / 60)}:${String(Math.floor(ms.timer % 60)).padStart(2, '0')}` : ''); this.set('timer', 'class', ms.timer > 0 && ms.timer < 15 ? 'hot' : ''); this.set('noise', 'class', ms.listening ? `on ${ms.listening} ${ms.listening === 'hush' ? (ms.noise > 66 ? 'hot' : '') : ms.noise < 30 ? 'hot' : ''}` : ''); if (ms.listening) { this.set('noise-t', 'text', t(ms.listening === 'hush' ? 'Noise' : 'Music')); this.set('noise-n', 'width', `${ms.noise}%`); } this.set('cond', 'text', ms.showCondition ? `${t('Parcel')} ${Math.round(ms.condition)}%` : '');
     this.set('cross', 'class', !a.unarmed && !p.down && (p.aiming || !v) ? (p.aiming ? 'on aim' : 'on') : ''); this.set('prompt', 'html', keys(g.prompt)); const boss = g.aliens.boss; this.set('boss', 'class', boss ? 'on' : ''); if (boss) this.set('boss-hp', 'width', `${(boss.health / (boss.spec.health * g.difficulty.alienHealth)) * 100}%`);
-    const st = g.aliens.structures.find(s => s.pos.distanceTo(p.pos) < (g.deck.on ? 30 : 90)); if (!boss && st) { this.set('boss', 'class', 'on spire'); this.set('boss-hp', 'width', `${(st.health / st.max) * 100}%`); } this.set('boss-n', 'text', t(boss ? boss.spec.boss! : g.deck.on ? 'Backup generator' : 'Terraforming spire'));
-    this.set('downed', 'class', p.down ? 'on' : ''); if (p.down) this.set('downed-t', 'text', g.partner.down ? '' : t('{name} is coming. Hang on.', { name: g.partner.name })); this.pointer(goal, d); this.cockpit();
+    const st = g.aliens.structures.find(s => s.pos.distanceTo(p.pos) < (g.deck.on ? 30 : 90)); if (!boss && st) { this.set('boss', 'class', 'on spire'); this.set('boss-hp', 'width', `${(st.health / st.max) * 100}%`); } this.set('boss-n', 'text', t(boss ? boss.spec.boss! : g.deck.on ? 'Backup generator' : st?.id.startsWith('clamp') ? 'Clamp' : 'Terraforming spire'));
+    this.set('downed', 'class', p.down ? 'on' : ''); if (p.down) this.set('downed-t', 'text', g.partner.down || g.parted?.apart ? '' : t('{name} is coming. Hang on.', { name: g.partner.name })); this.pointer(g.memory?.lost ? null : goal && g.compass?.on ? { ...goal, ...g.compass.lie(goal), y: undefined } : goal, d); this.cockpit();
   }
   /** Flying: where the nose points, and a box around whatever the missiles are locked on. */
   private cockpit() {
@@ -58,7 +59,7 @@ export class Hud {
     const b = g.air.boss; if (b) { this.set('boss', 'class', 'on'); this.set('boss-hp', 'width', `${b.part * 100}%`); this.set('boss-n', 'text', t(b.name)); }
   }
   /** Floating objective arrow, clamped to the screen edge when the goal is behind the camera. */
-  private pointer(goal: { x: number; y?: number; z: number; r: number } | null, d: number) {
+  private pointer(goal: { x: number; y?: number | undefined; z: number; r: number } | null, d: number) {
     const e = $('ptr'), g = this.game; if (!goal || g.cinematic || d < 5) { e.style.opacity = '0'; return; }
     this.v.set(goal.x, goal.y ?? g.world.height(goal.x, goal.z) + 2.6, goal.z).project(g.camera); let { x, y } = this.v; const behind = this.v.z > 1; if (behind) { x = -x; y = -1; } const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.8); if (m > 1 || behind) { x /= Math.max(m, 0.01); y /= Math.max(m, 0.01); }
     e.style.opacity = '1'; e.style.transform = `translate(${(x * 0.5 + 0.5) * innerWidth}px, ${(-y * 0.5 + 0.5) * innerHeight}px)`;
