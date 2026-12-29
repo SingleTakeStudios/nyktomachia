@@ -6,7 +6,7 @@ export interface VehicleSpec {
   length: number; width: number; height: number; wheelbase: number; wheelRadius: number; seatY: number; seatX: number; seatZ: number;
   power: number; top: number; grip: number; health: number; mass: number; /** Flies: see flight.ts. */ air?: boolean;
 }
-export interface DriveInput { throttle: number; steer: number; handbrake: boolean; /** Asks for nitro; `stepNitro` decides whether there is any. */ nitro?: boolean; /** Where a pilot is looking, in world angles. */ look?: { yaw: number; pitch: number } }
+export interface DriveInput { throttle: number; steer: number; handbrake: boolean; /** Asks for nitro; `stepNitro` decides whether there is any. */ nitro?: boolean; /** The jet's second nitro. */ hyper?: boolean; /** Where a pilot is looking, in world angles. */ look?: { yaw: number; pitch: number } }
 export interface VehicleState { x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number; pitch: number; roll: number; steer: number; grounded: boolean; air: number; slip: number; spin: number }
 export const newVehicleState = (x: number, y: number, z: number, yaw: number): VehicleState => ({ x, y, z, yaw, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, steer: 0, grounded: true, air: 0, slip: 0, spin: 0 });
 

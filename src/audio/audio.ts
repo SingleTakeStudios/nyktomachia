@@ -3,7 +3,7 @@ import type { Settings } from '../core/save.ts';
 import { clamp } from '../core/math.ts';
 
 /** Loop lengths of the unpadded songs; MP3 adds silence, so loop points are explicit. */
-const LOOPS: Record<string, number> = { menu: 41.74, radio_sunny: 35.56, radio_lofi: 36.92, combat: 27.83, dread: 64, finale: 32 };
+const LOOPS: Record<string, number> = { menu: 41.74, radio_sunny: 35.56, radio_lofi: 36.92, combat: 27.83, dread: 64, finale: 32, battle: 50.53, titan: 45.71, farewell: 61.94, stealth: 40, athens: 65.45, radio_rebetiko: 51.43 };
 
 /** WebAudio mixer: music with crossfades, ducked under voice; pooled positional effects; synthesised engines. */
 export class Audio {

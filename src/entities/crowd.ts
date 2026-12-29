@@ -30,6 +30,7 @@ export function separate(g: Game) {
 /** Pushes someone on foot out of the nearest side of any vehicle they are inside. */
 function outOfVehicles(g: Game, b: Body) {
   for (const v of g.vehicles.list) {
+    if (v.spec.air && !v.s.grounded) continue; // far above them
     const dx = b.pos.x - v.s.x, dz = b.pos.z - v.s.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5 || Math.abs(b.pos.y - v.s.y) > v.spec.height) continue;
     const s = Math.sin(v.s.yaw), c = Math.cos(v.s.yaw), f = dx * s + dz * c, l = dx * c - dz * s, far = v.spec.length / 2 + b.r - Math.abs(f), wide = v.spec.width / 2 + b.r - Math.abs(l); if (far <= 0 || wide <= 0) continue;
     if (wide < far) { const k = wide * (l < 0 ? -1 : 1); b.pos.x += c * k; b.pos.z -= s * k; } else { const k = far * (f < 0 ? -1 : 1); b.pos.x += s * k; b.pos.z += c * k; }

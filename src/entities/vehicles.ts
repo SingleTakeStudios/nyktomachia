@@ -3,6 +3,7 @@ import { clamp, damp, dampAngle, wrapAngle } from '../core/math.ts';
 import type { Game } from '../game.ts';
 import { t } from '../i18n/i18n.ts';
 import type { RoadEdge } from '../world/roads.ts';
+import { CITY } from '../config.ts';
 import { JET, newFlight, stepFlight } from './flight.ts';
 import type { Hero } from './hero.ts';
 import { VEHICLES, newVehicleState, stepNitro, stepVehicle, type DriveInput, type VehicleSpec, type VehicleState } from './vehiclePhysics.ts';
@@ -44,7 +45,7 @@ export class Vehicle {
   sync(dt: number) {
     const s = this.s; this.root.position.set(s.x, s.y, s.z); this.root.rotation.set(s.pitch, s.yaw, s.roll, 'YXZ');
     for (const w of this.wheels) { w.pivot.rotation.x = s.spin % (Math.PI * 2); if (w.front) w.pivot.rotation.y = damp(w.pivot.rotation.y, s.steer, 14, dt); }
-    if (this.gear) this.gear.visible = s.grounded || s.air < 1.5; if (this.cone) { const k = this.driver ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.burnBlue = damp(this.burnBlue, this.nitro.on ? 1 : 0, 7, dt); this.cone.material.color.lerpColors(FLAME, FLAME_NITRO, this.burnBlue); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * 6) * (0.9 + Math.random() * 0.2)); }
+    if (this.gear) this.gear.visible = s.grounded || s.air < 1.5; if (this.cone) { const k = this.driver ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.burnBlue = damp(this.burnBlue, this.nitro.on ? 1 : 0, 7, dt); this.cone.material.color.lerpColors(FLAME, FLAME_NITRO, this.burnBlue); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * (this.input.hyper ? 14 : 6)) * (0.9 + Math.random() * 0.2)); }
     this.root.updateMatrixWorld(true);
   }
 }
@@ -108,10 +109,11 @@ export class VehicleSystem {
   /** The jet: flies while it has a pilot, falls without one, and mends itself slowly when left alone. */
   private fly(v: Vehicle, dt: number) {
     const g = this.game, s = v.s, look = v.input.look, piloted = v.driver !== null && !v.dead; if (!piloted && s.grounded && v.flight.speed < 0.1) return; if (v.dead && s.grounded) return;
-    const inp = piloted ? { yaw: look?.yaw ?? s.yaw, pitch: look?.pitch ?? 0, throttle: v.input.throttle, steer: v.input.steer, boost: v.nitro.on } : null, n = Math.max(1, Math.ceil(dt / 0.02)); v.calm += dt; if (v.calm > 5 && v.health > 0 && v.health < v.spec.health) v.health = Math.min(v.spec.health, v.health + 26 * dt);
+    const home = CITY && !piloted && !v.dead && !s.grounded; if (home && Math.hypot(s.x - g.player.pos.x, s.y - g.player.pos.y, s.z - g.player.pos.z) > 1500) { this.remove(v); return; } // over a city an empty jet flies home instead of falling on somebody
+    const inp = piloted ? { yaw: look?.yaw ?? s.yaw, pitch: look?.pitch ?? 0, throttle: v.input.throttle, steer: v.input.steer, boost: v.nitro.on, hyper: v.nitro.on && v.input.hyper === true } : home ? { yaw: s.yaw, pitch: 0.35, throttle: 1, steer: 0, boost: true } : null, n = Math.max(1, Math.ceil(dt / 0.02)); v.calm += dt; if (v.calm > 5 && v.health > 0 && v.health < v.spec.health) v.health = Math.min(v.spec.health, v.health + 26 * dt);
     for (let i = 0; i < n; i++) {
-      const r = stepFlight(s, v.flight, inp, dt / n, (x, z) => g.world.height(x, z)); if (r.landed && v.driver === g.player) { g.audio.play('skid', { vol: 0.5 }); g.fx.dust(v.root.position.clone()); }
-      const p = { x: s.x, y: s.y + 0.6, z: s.z }, hit = v.flight.speed > 1 ? g.world.collision.resolve(p, s.grounded ? 2 : 3, 1.6) : null; if (hit) { s.x = p.x; s.z = p.z; r.crash = Math.max(r.crash, v.flight.speed * 0.6); v.flight.speed *= 0.5; }
+      const r = stepFlight(s, v.flight, inp, dt / n, (x, z) => g.world.height(x, z), CITY ? (x, z, pad) => g.world.collision.top(x, z, pad) : undefined); if (r.landed && v.driver === g.player) { g.audio.play('skid', { vol: 0.5 }); g.fx.dust(v.root.position.clone()); }
+      const p = { x: s.x, y: s.y + 0.6, z: s.z }, hit = v.flight.speed > 1 ? g.world.collision.resolve(p, s.grounded ? 2 : 3, 1.6, !s.grounded) : null; if (hit) { s.x = p.x; s.z = p.z; r.crash = Math.max(r.crash, v.flight.speed * 0.6); v.flight.speed *= 0.5; }
       if (r.crash > 0) { const at = v.root.position.clone(); if (!piloted || r.crash > 45) { v.health = 0; v.burn = 0; this.explode(v); s.grounded = true; v.flight.speed = 0; v.sync(0); return; } g.audio.play('crash', { at, gap: 0.3 }); g.fx.impact(at, false); if (v.driver === g.player) g.fx.shake = 1; this.damage(v, r.crash * 7); }
     }
     v.sync(dt);
@@ -160,11 +162,11 @@ export class VehicleSystem {
     if (this.list.filter(v => v.lane).length >= cap) return;
     const e = g.world.roads.edges[Math.floor(Math.random() * g.world.roads.edges.length)]!; // rejection-sample an edge near the player
     for (let k = 0, c = e; k < 40; k++, c = g.world.roads.edges[Math.floor(Math.random() * g.world.roads.edges.length)]!) {
-      const from = Math.random() < 0.5 ? c.a : c.b, d = Math.random() * c.len; g.world.roads.sample(c, from, d, this.p);
+      if (c.walk) continue; const from = c.oneway || Math.random() < 0.5 ? c.a : c.b, d = Math.random() * c.len; g.world.roads.sample(c, from, d, this.p);
       const dist = Math.hypot(this.p.x - g.player.pos.x, this.p.z - g.player.pos.z);
       if (dist < 90 || dist > 330 || (dist < 200 && g.cameraSees(new THREE.Vector3(this.p.x, g.world.height(this.p.x, this.p.z) + 1, this.p.z)))) continue;
       if (this.list.some(v => Math.hypot(v.s.x - this.p.x, v.s.z - this.p.z) < 16)) return;
-      const v = this.spawn(['coupe', 'suv', 'pickup', 'sport', 'coupe', 'suv', 'police'][Math.floor(Math.random() * 7)]!, this.p.x - this.p.dz * c.half * 0.5, this.p.z + this.p.dx * c.half * 0.5, Math.atan2(this.p.dx, this.p.dz));
+      const v = this.spawn(['coupe', 'suv', 'pickup', 'sport', 'coupe', 'suv', 'police'][Math.floor(Math.random() * 7)]!, this.p.x - this.p.dz * c.half * lane(c), this.p.z + this.p.dx * c.half * lane(c), Math.atan2(this.p.dx, this.p.dz));
       v.owned = true; v.lane = { edge: c, from, d, speed: 8, cruise: (c.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1) }; return;
     }
   }
@@ -178,15 +180,17 @@ export class VehicleSystem {
     if (left > 3 && left < 15) { const n = net.nodes[net.other(L.edge, L.from)]!; for (const o of this.list) if (o.driver && Math.hypot(o.s.vx, o.s.vz) > 1.5 && Math.cos(o.s.yaw - v.s.yaw) < 0.7 && [0.4, 1.2, 2].some(t => Math.hypot(o.s.x + o.s.vx * t - n.x, o.s.z + o.s.vz * t - n.z) < 9)) want = Math.min(want, (left - 3) * 0.6); }
     L.speed = damp(L.speed, want, want < L.speed ? 3.5 : 0.9, dt); L.d += L.speed * dt;
     if (L.d >= L.edge.len) {
-      const node = net.other(L.edge, L.from), opts = net.nodes[node]!.edges.filter(e => e !== L.edge.id);
-      L.d -= L.edge.len; L.edge = net.edges[opts.length ? opts[Math.floor(Math.random() * opts.length)]! : L.edge.id]!; L.from = node; L.cruise = (L.edge.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1);
+      const node = net.other(L.edge, L.from);
+      L.d -= L.edge.len; L.edge = net.onward(L.edge, node); L.from = node; L.cruise = (L.edge.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1);
     }
     net.sample(L.edge, L.from, L.d, this.p);
-    const tx = this.p.x - this.p.dz * L.edge.half * 0.5, tz = this.p.z + this.p.dx * L.edge.half * 0.5, ox = v.s.x, oz = v.s.z;
+    const tx = this.p.x - this.p.dz * L.edge.half * lane(L.edge), tz = this.p.z + this.p.dx * L.edge.half * lane(L.edge), ox = v.s.x, oz = v.s.z;
     v.s.x = damp(v.s.x, tx, 4.5, dt); v.s.z = damp(v.s.z, tz, 4.5, dt); const mv = Math.hypot(v.s.x - ox, v.s.z - oz); if (mv > 0.004) v.s.yaw = dampAngle(v.s.yaw, Math.atan2(v.s.x - ox, v.s.z - oz), 7, dt);
     const b = v.spec.wheelbase / 2, hf = g.world.height(v.s.x + sin * b, v.s.z + cos * b), hb = g.world.height(v.s.x - sin * b, v.s.z - cos * b); v.s.y = (hf + hb) / 2; v.s.pitch = -Math.atan2(hf - hb, b * 2); v.s.spin += mv / v.spec.wheelRadius;
   }
 }
+/** Share of the half width cars keep to: the right-hand lane, or the middle of a one-way street. */
+const lane = (e: RoadEdge) => (e.oneway ? 0 : 0.5);
 /** The jet's exhaust: orange in normal flight, electric blue on the afterburner, like the nitro of the cars. */
 const FLAME = new THREE.Color(2.6, 1.3, 0.5), FLAME_NITRO = new THREE.Color(0.25, 1.1, 4.2);
 const CONE = new THREE.ConeGeometry(0.4, 1, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), CONE_SKIN = new THREE.MeshBasicMaterial({ color: FLAME, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

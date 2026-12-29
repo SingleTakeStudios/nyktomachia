@@ -30,13 +30,14 @@ export class Pedestrian extends Npc {
   private stroll(dt: number) {
     const n = this.game.world.roads, sp = this.panic > 0 ? 5.6 : this.gun ? 3.1 : this.speed; this.panic -= dt; this.d += sp * dt;
     if (this.d > this.edge.len) { const node = n.other(this.edge, this.from), o = n.nodes[node]!.edges.filter(e => e !== this.edge.id && n.edges[e]!.urban === this.edge.urban); if (o.length) this.edge = n.edges[pick(o)]!; this.from = node; this.d = 0; }
-    n.sample(this.edge, this.from, clamp(this.d, 11, this.edge.len - 11), P); const off = (this.edge.half + 2.1) * this.side, dx = P.x - P.dz * off - this.pos.x, dz = P.z + P.dx * off - this.pos.z, d = Math.hypot(dx, dz);
+    n.sample(this.edge, this.from, clamp(this.d, 11, this.edge.len - 11), P); const off = this.edge.kerb * this.side, dx = P.x - P.dz * off - this.pos.x, dz = P.z + P.dx * off - this.pos.z, d = Math.hypot(dx, dz);
     if (d > 0.05) { const s = Math.min(d, sp * 1.25 * dt); this.pos.x += (dx / d) * s; this.pos.z += (dz / d) * s; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 8, dt); }
     this.pos.y = this.game.world.height(this.pos.x, this.pos.z); this.rig.legYaw = 0; this.gait(sp);
   }
   private bump() {
     const g = this.game, p = this.pos;
     for (const v of g.vehicles.list) {
+      if (v.spec.air && !v.s.grounded) continue; // far above them
       const dx = p.x - v.s.x, dz = p.z - v.s.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
       const s = Math.sin(v.s.yaw), c = Math.cos(v.s.yaw), f = dx * s + dz * c, l = dx * c - dz * s, sp = v.lane ? v.lane.speed : Math.hypot(v.s.vx, v.s.vz);
       if (Math.abs(f) < v.spec.length / 2 + 0.3 && Math.abs(l) < v.spec.width / 2 + 0.25 && sp > 2.5) { this.talk = 0; this.knock(v.s.vx * 0.7, v.s.vz * 0.7, 3 + Math.random() * 2); if (v.driver === g.player) g.events.emit('pedHit', { pos: p }); return; }
@@ -82,7 +83,7 @@ export class Pedestrians {
   private spawn(roads: RoadEdge[]): number {
     const g = this.game, n = g.world.roads; if (!roads.length) return 0;
     for (let k = 0; k < 40; k++) {
-      const e = pick(roads), d = 12 + Math.random() * (e.len - 24), side = Math.random() < 0.5 ? 1 : -1; n.sample(e, e.a, d, P); const x = P.x - P.dz * (e.half + 2.1) * side, z = P.z + P.dx * (e.half + 2.1) * side, dist = Math.hypot(x - g.player.pos.x, z - g.player.pos.z);
+      const e = pick(roads), d = 12 + Math.random() * (e.len - 24), side = Math.random() < 0.5 ? 1 : -1; n.sample(e, e.a, d, P); const x = P.x - P.dz * e.kerb * side, z = P.z + P.dx * e.kerb * side, dist = Math.hypot(x - g.player.pos.x, z - g.player.pos.z);
       if (dist < 28 || dist > REACH || g.world.height(x, z) < 0.3 || (dist < 75 && g.cameraSees(new THREE.Vector3(x, g.world.height(x, z), z)))) continue;
       const a = new Pedestrian(g, pick(PEDESTRIANS), x, z, e, d, side); this.list.push(a); if (g.invaded || !e.urban || Math.random() > 0.22) return 1;
       const b = new Pedestrian(g, pick(PEDESTRIANS), x + P.dx * 1.15, z + P.dz * 1.15, e, d + 1.15, side); a.mate = b; b.mate = a; this.list.push(b); return 2;

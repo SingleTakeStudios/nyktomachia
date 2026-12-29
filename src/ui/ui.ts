@@ -1,13 +1,14 @@
-import { GAME_TITLE, HEROES, STUDIO, VERSION, type HeroId } from '../config.ts';
+import { ATHENS, CITY, GAME_TITLE, HEROES, REGION, REGIONS, STUDIO, VERSION, WAR, travelTo, type HeroId, type RegionId } from '../config.ts';
 import { DIFFICULTY, DIFFICULTY_IDS, type DifficultyId } from '../core/difficulty.ts';
 import { DEFAULT_SETTINGS, loadSave, writeSettings, type SaveData, type Settings } from '../core/save.ts';
 import { UPGRADES, type Game, type UiPort } from '../game.ts';
 import { LANGUAGES, euros, t } from '../i18n/i18n.ts';
 import { MAILBOXES } from '../world/layout.ts';
-import { MISSIONS, phases, practice } from '../story/missions.ts';
+import { MISSIONS, arrival, phases, practice } from '../story/missions.ts';
 import { about, credits } from './about.ts';
 
 type Screen = 'logo' | 'main' | 'hero' | 'settings' | 'about' | 'missions' | 'pause' | 'map' | 'shop' | 'fail' | 'credits' | 'error';
+const EPISODES: Record<RegionId, [name: string, about: string]> = { island: ['Episode 1: The Island', 'Back to Thalassini'], athens: ['Episode 2: Athens', 'The real streets of Athens, under the ship'], thessaloniki: ['Episode 3: Thessaloniki', 'The gulf, the White Tower, and something thirsty'] };
 const $ = (id: string) => document.getElementById(id)!;
 export interface UiHooks { play(hero: HeroId, save: SaveData | null, trial?: boolean): void; quit(): void; settingsChanged(): void; sound(n: 'ui_move' | 'ui_ok'): void; focus(on: boolean): void }
 
@@ -17,7 +18,7 @@ export class Ui implements UiPort {
   constructor(settings: Settings, hooks: UiHooks) {
     this.settings = settings; this.hooks = hooks; $('studio-name').textContent = STUDIO; document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.disabled) { this.hooks.sound('ui_ok'); this.act(b.dataset); } });
     document.addEventListener('pointerover', e => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.contains(e.relatedTarget as Node)) this.hooks.sound('ui_move'); });
-    addEventListener('keydown', e => this.key(e), true); /* before the game sees the key */ $('settings').addEventListener('input', e => this.change(e.target as HTMLInputElement)); $('settings').addEventListener('submit', e => e.preventDefault()); this.translate();
+    for (const e of document.querySelectorAll<HTMLElement>(`[data-${REGION}]`)) e.dataset.t = e.dataset[REGION]!; addEventListener('keydown', e => this.key(e), true); /* before the game sees the key */ $('settings').addEventListener('input', e => this.change(e.target as HTMLInputElement)); $('settings').addEventListener('submit', e => e.preventDefault()); this.translate();
   }
   /** Fills in everything that is written once per language. */
   translate() {
@@ -38,19 +39,19 @@ export class Ui implements UiPort {
   credits() { this.show('credits'); }
 
   private act(d: DOMStringMap) {
-    if (d.go) { this.show(d.go as Screen); return; } if (d.level) { this.settings.difficulty = d.level as DifficultyId; writeSettings(this.settings); this.levels(); document.querySelector<HTMLElement>(`[data-level=${d.level}]`)?.focus(); return; } if (d.hero) { this.hooks.play(d.hero as HeroId, null); return; }
+    if (d.go) { this.show(d.go as Screen); return; } if (d.level) { this.settings.difficulty = d.level as DifficultyId; writeSettings(this.settings); this.levels(); document.querySelector<HTMLElement>(`[data-level=${d.level}]`)?.focus(); return; } if (d.hero) { const h = d.hero as HeroId; this.hooks.play(h, CITY ? arrival(h, (ATHENS ? null : loadSave('athens')) ?? loadSave('island')) : null); return; }
     if (d.mission) { const [i, step] = d.mission.split(':').map(Number) as [number, number?], who = this.game?.player.id ?? 'danae'; this.hooks.play(who, practice(i, who, step), true); return; }
     switch (d.act) {
       case 'continue': { const s = loadSave(); if (s) this.hooks.play(s.hero, s); break; } case 'settings': case 'about': case 'missions': this.back = this.screen === 'pause' ? 'pause' : 'main'; this.show(d.act); break;
-      case 'back': writeSettings(this.settings); this.show(this.back); break; case 'resume': this.show(null); break; case 'map': this.show('map'); break; case 'quit': this.show('main'); this.hooks.quit(); break;
-      case 'retry': this.show(null); this.game?.retry(); break; case 'buy': this.buy(d.id!); break; case 'travel': this.travel(d.id!); break;
+      case 'back': writeSettings(this.settings); this.show(this.back); break; case 'resume': this.show(null); break; case 'map': this.show('map'); break; case 'fly': { this.show(null); const p = this.game!.player.pos; this.game!.air.tour(p.x, p.z, this.game!.cam.yaw); break; } case 'quit': this.show('main'); this.hooks.quit(); break;
+      case 'episode': travelTo(d.region as RegionId); break; case 'retry': this.show(null); this.game?.retry(); break; case 'buy': this.buy(d.id!); break; case 'travel': this.travel(d.id!); break;
       case 'job': this.show(null); this.game!.hud.toast(this.game!.missions.offerJob()); break; case 'van': this.show(null); this.game!.callVehicle('van'); this.game!.hud.toast(t('Your van is on the road beside you'), 'good'); break; default:
     }
   }
-  private mainNav() { const s = loadSave(), m = s && MISSIONS[s.mission]; $('main-nav').innerHTML = `${s ? `<button data-act="continue">${t('Continue')}<small>${t(m ? m.title : 'Free roam')}, ${euros(s.cash)}</small></button>` : ''}<button data-go="hero">${t('New game')}</button><button data-act="missions">${t('Missions')}</button><button data-act="settings">${t('Settings')}</button><button data-act="about">${t('About')}</button>`; }
+  private mainNav() { const s = loadSave(), m = s && MISSIONS[s.mission]; $('main-nav').innerHTML = `${s ? `<button data-act="continue">${t('Continue')}<small>${t(m ? m.title : 'Free roam')}, ${euros(s.cash)}</small></button>` : ''}<button data-go="hero">${t('New game')}</button>${REGIONS.filter(r => r !== REGION).map(r => `<button data-act="episode" data-region="${r}">${t(EPISODES[r][0])}<small>${t(EPISODES[r][1])}</small></button>`).join('')}${MISSIONS.length ? `<button data-act="missions">${t('Missions')}</button>` : ''}<button data-act="settings">${t('Settings')}</button><button data-act="about">${t('About')}</button>`; }
   /** Every mission, open from the start, so any of them can be tried at once. */
-  private missionList() { $('missions').innerHTML = [...MISSIONS.flatMap((m, i) => [[`${i}`, `${i + 1}. ${t(m.title)}`, t(m.brief)], ...phases(m).map((p, k) => [`${i}:${p.step}`, `${i + 1}${'bcdefg'[k]}. ${t(p.name)}`, t(m.title)])]), [`${MISSIONS.length}`, t('Free roam'), t('After the story, jet included')]].map(([id, n, s]) => `<button data-mission="${id}">${n}<small>${s}</small></button>`).join(''); }
-  private pauseNav() { $('pause-obj').textContent = this.game?.missions.objective ?? ''; $('pause-nav').innerHTML = [['resume', 'Resume'], ['map', 'Map'], ['missions', 'Missions'], ['settings', 'Settings'], ['about', 'About'], ['quit', 'Quit to menu']].map(([a, n]) => `<button data-act="${a}">${t(n!)}</button>`).join(''); }
+  private missionList() { $('missions').innerHTML = [...MISSIONS.flatMap((m, i) => [[`${i}`, `${i + 1}. ${t(m.title)}`, t(m.brief)], ...phases(m).map((p, k) => [`${i}:${p.step}`, `${i + 1}${'bcdefghij'[k]}. ${t(p.name)}`, t(m.title)])]), [`${MISSIONS.length}`, t('Free roam'), t(CITY ? 'After the story' : 'After the story, jet included')]].map(([id, n, s]) => `<button data-mission="${id}">${n}<small>${s}</small></button>`).join(''); }
+  private pauseNav() { $('pause-obj').textContent = this.game?.missions.objective ?? ''; $('pause-nav').innerHTML = [['resume', 'Resume'], ['map', 'Map'], ...((CITY || (this.game?.missions.index ?? 0) >= WAR.gate) && !this.game?.air.flying && !this.game?.deck.on && !this.game?.missions.setPiece ? [['fly', ATHENS && (this.game?.missions.index ?? 0) < WAR.gate ? 'Fly the jet (test)' /* temporary: during the war in Athens */ : 'Back to the jet']] : []), ...(MISSIONS.length ? [['missions', 'Missions']] : []), ['settings', 'Settings'], ['about', 'About'], ['quit', 'Quit to menu']].map(([a, n]) => `<button data-act="${a}">${t(n!)}</button>`).join(''); }
 
   private shopList() {
     const g = this.game!, row = (attrs: string, name: string, text: string, price: string, off = false) => `<button ${attrs}${off ? ' disabled' : ''}>${name}<b>${price}</b><small>${text}</small></button>`, head = (s: string) => `<h3>${t(s)}</h3>`; $('shop-name').textContent = t(this.box.name); $('shop-cash').textContent = t('You have {cash}.', { cash: euros(g.cash) }); let h = head('Work');

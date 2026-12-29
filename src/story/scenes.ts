@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { WAR, type HeroId } from '../config.ts';
+import { ATHENS, CITY, WAR, type HeroId } from '../config.ts';
 import { clamp, damp, smoothstep } from '../core/math.ts';
 import type { Hero, Intent } from '../entities/hero.ts';
 import { Npc } from '../entities/npc.ts';
 import type { Game } from '../game.ts';
 import { t } from '../i18n/i18n.ts';
-import { SHIP, buildMothership, hullBelow, underShip } from '../world/mothership.ts';
+import { FAR, SHIP, type Hull, buildMothership, hullBelow, underShip } from '../world/mothership.ts';
+import { buildRoot } from '../world/athens/root.ts';
 import { CUTSCENES, type SceneId } from './cutscenes.ts';
 import type { LineId } from './missions.ts';
 import { SpaceStage } from './space.ts';
@@ -18,24 +19,26 @@ export interface Cutscene { shots: Shot[]; end?: () => void }
 
 /** Plays cutscenes, and owns what appears in them: the mothership, its beam, the view from space and the extras. */
 export class Scenes {
-  readonly ship: THREE.Object3D; readonly beam: THREE.Mesh; readonly space: SpaceStage; readonly game: Game;
+  readonly ship: THREE.Object3D; readonly beam: THREE.Mesh; readonly space: SpaceStage; readonly game: Game; /** What holds the ship to the Acropolis. */ readonly root: THREE.Object3D | null = null;
   /** Set by a scene to have the couple stand and aim. */ drill = false;
   private queue: Shot[] = []; private t = 0; private k = 0; private end: (() => void) | undefined; private done: (() => void) | null = null; private walking = new Map<HeroId, number>(); private cast: { npc: Npc; clip: string; aim: boolean; role: string }[] = []; private props: THREE.Object3D[] = []; private fog = 0; private lift = 0; private pace = 1; private orbit = false;
 
   constructor(game: Game) {
     this.game = game; this.space = new SpaceStage(game.assets); this.ship = buildMothership(game.assets); this.ship.visible = false; const gy = game.world.height(SHIP.x, SHIP.z) - 2, high = hullBelow(0) - gy;
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(74, 26, high, 48, 1, true).translate(0, high / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(CITY ? 40 : 74, ATHENS ? 9 : 26, high, 48, 1, true).translate(0, high / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
       vertexShader: beamVert,
       fragmentShader: beamFrag }));
-    this.beam.renderOrder = 6; this.beam.position.set(SHIP.x, gy, SHIP.z); this.beam.visible = false; this.beam.frustumCulled = false; game.scene.add(this.ship, this.beam);
+    this.beam.renderOrder = 6; this.beam.position.set(SHIP.x, gy, SHIP.z); this.beam.visible = false; this.beam.frustumCulled = false; game.scene.add(this.ship, this.beam); if (ATHENS) { this.root = buildRoot(high); this.root.position.copy(this.beam.position); this.root.visible = false; game.scene.add(this.root); }
   }
   /** The beam dies with the shield, at the end of the eighth mission. */
   setOccupied(on: boolean) {
-    const g = this.game, s = this.ship, over = g.missions.index >= WAR.over || g.flags.has('shipdown'), far = over && !on; s.visible = far || (on && !over); this.beam.visible = on && g.missions.index < 8; s.rotation.z = 0;
-    if (far) { s.position.set(-8900, 1500, -4300); s.scale.set(SHIP.wide * 0.62, SHIP.tall * 0.62, SHIP.wide * 0.62); } else { s.position.set(SHIP.x, SHIP.y, SHIP.z); s.scale.set(SHIP.wide, SHIP.tall, SHIP.wide); } // afterwards there is one on the horizon, over Athens
+    const g = this.game, s = this.ship, over = g.missions.index >= WAR.over || g.flags.has('shipdown'), far = this.far = over && !on && !CITY && g.missions.index < WAR.gate && !g.flags.has('gate'); s.visible = far || (on && !over); this.beam.visible = on && g.missions.index < WAR.beam && !over; if (this.root) this.root.visible = this.beam.visible; s.rotation.z = 0;
+    if (far) { s.position.set(FAR.x, FAR.y, FAR.z); s.scale.set(FAR.wide, FAR.tall, FAR.wide); } else { s.position.set(SHIP.x, SHIP.y, SHIP.z); s.scale.set(SHIP.wide, SHIP.tall, SHIP.wide); } // afterwards there is one on the horizon, on the way to Athens
   }
-  /** The ship is in its place over the island, not on its way in or out. */
-  get steady() { return this.ship.visible && this.ship.position.y === SHIP.y && this.ship.position.x === SHIP.x; }
+  /** The ship on show is the second one, out at sea. */ far = false;
+  get hull(): Hull { return this.far ? FAR : SHIP; }
+  /** The ship is in its place, not on its way in or out. */
+  get steady() { const h = this.hull; return this.ship.visible && this.ship.position.y === h.y && this.ship.position.x === h.x; }
   /** Light and shadow under the hull. Seen from outside, the ground beneath it is drawn dark instead. */
   private overcast(dt: number) { const g = this.game, c = g.camera.position, s = this.ship, on = s.visible && !this.orbit && s.position.x === SHIP.x ? clamp((3400 - s.position.y) / 1500, 0, 1) : 0, sky = g.world.sky, k = on * underShip(c.x, c.y, c.z); sky.shade = damp(sky.shade, k, 1.5, dt); g.world.terrain.cover.value.set(SHIP.x, SHIP.z, SHIP.r, on * (1 - k)); }
   get playing() { return this.queue.length > 0; }

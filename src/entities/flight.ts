@@ -1,19 +1,22 @@
+import { CITY } from '../config.ts';
 import { clamp, damp, wrapAngle } from '../core/math.ts';
 import type { VehicleSpec, VehicleState } from './vehiclePhysics.ts';
 
 /** The fighter shares the vehicle interface (seats, damage, HUD) but flies with `stepFlight` instead of driving. */
 export const JET: VehicleSpec = { id: 'jet', name: 'Ikaros Fighter', model: 'jet', scale: 1, bike: false, length: 16, width: 10.4, height: 2.3, wheelbase: 6.2, wheelRadius: 0.33, seatY: 0.75, seatX: 0, seatZ: 3, power: 27, top: 285, grip: 10, health: 900, mass: 8, air: true };
-/** Speeds in m/s, heights in metres above the sea. */
-export const FLIGHT = { idle: 95, cruise: 175, fast: 285, boost: 430, liftOff: 62, ceiling: 2400, edge: 5400 };
+/** `edge` lies behind the plasma wall, for the time before there is one. Speeds in m/s, heights in metres above the sea. Over the cities the jet is for sightseeing: slow enough to find a street. */
+export const FLIGHT = CITY ? { idle: 48, cruise: 95, fast: 170, boost: 300, hyper: 850, liftOff: 45, ceiling: 2000, edge: 3700 } : { idle: 95, cruise: 175, fast: 285, boost: 430, hyper: 2050, liftOff: 62, ceiling: 2400, edge: 11200 };
 /** Where the pilot is looking, in world angles, and the levers. */
-export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean }
+export interface FlightInput { yaw: number; pitch: number; throttle: number; steer: number; boost: boolean; /** The second nitro: many times the speed of sound. */ hyper?: boolean }
 export interface FlightState { speed: number; turn: number; lift: number; /** 0 to 1, for the exhaust flame and the engine sound. */ thrust: number }
+/** The speed of sound, in m/s. */
+export const MACH = 340;
 export const newFlight = (speed = 0): FlightState => ({ speed, turn: 0, lift: 0, thrust: 0 });
 export interface FlightResult { /** Speed into the ground, when it touched harder than a landing. */ crash: number; landed: boolean; tookOff: boolean }
 
 /** Arcade flight: the nose follows the pilot's eyes as fast as the airframe allows. Pure and deterministic. With no `input` the jet is a brick. */
-export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput | null, dt: number, ground: (x: number, z: number) => number): FlightResult {
-  const out: FlightResult = { crash: 0, landed: false, tookOff: false }, here = Math.max(ground(s.x, s.z), 0), th = input?.throttle ?? 0, boost = input?.boost ?? false;
+export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput | null, dt: number, ground: (x: number, z: number) => number, /** How high the houses within `pad` metres reach. */ roof?: (x: number, z: number, pad: number) => number): FlightResult {
+  const out: FlightResult = { crash: 0, landed: false, tookOff: false }, here = Math.max(ground(s.x, s.z), 0), th = input?.throttle ?? 0, hyper = input?.hyper ?? false, boost = hyper || (input?.boost ?? false), fast = f.speed > FLIGHT.boost * 1.05;
   f.thrust = damp(f.thrust, !input ? 0 : boost ? 1 : 0.45 + 0.3 * th, 4, dt);
   if (s.grounded) {
     f.speed += (th > 0 || boost ? JET.power * (boost ? 1.7 : 1) : th < 0 && input ? -34 : input ? -5 : -14) * dt; f.speed = clamp(f.speed, 0, FLIGHT.boost); if (th <= 0 && !boost && f.speed < 0.6) f.speed = 0;
@@ -29,11 +32,18 @@ export function stepFlight(s: VehicleState, f: FlightState, input: FlightInput |
     let aimYaw = input.yaw, aimPitch = clamp(input.pitch, -1.2, 1.2);
     if (Math.hypot(s.x, s.z) > FLIGHT.edge) aimYaw = Math.atan2(-s.x, -s.z); // nothing out there: come round for home
     if (s.y > FLIGHT.ceiling) aimPitch = Math.min(aimPitch, -0.15);
+    if (fast) { // far too fast to look out for hills: stays high, and only dives as steeply as it can pull out of
+      let top = Math.max(ground(s.x, s.z), 0); for (let d = 80; d < f.speed * 2.6; d += 80) { const x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d; top = Math.max(top, ground(x, z), roof ? roof(x, z, 9) : 0); }
+      aimPitch = Math.max(aimPitch, Math.min(1.1, Math.atan2(top + 90 - s.y, f.speed * 1.5)));
+    }
     if (th >= 0) { // pulls up by itself before the ground, unless the pilot is slowing down to land
       for (const t of [0.6, 1.3, 2.1]) { const d = f.speed * t, x = s.x + (s.vx / f.speed || 0) * d, z = s.z + (s.vz / f.speed || 0) * d, need = Math.atan2(Math.max(ground(x, z), 0) + 26 - s.y, d); if (climb < need) aimPitch = Math.max(aimPitch, Math.min(need + 0.12, 1.1)); }
     }
-    const want = boost ? FLIGHT.boost : th > 0 ? FLIGHT.cruise + (FLIGHT.fast - FLIGHT.cruise) * th : th < 0 ? FLIGHT.cruise + (FLIGHT.idle - FLIGHT.cruise) * -th : FLIGHT.cruise;
-    f.speed = damp(f.speed, want - Math.sin(climb) * 35, boost ? 0.9 : 0.6, dt);
+    if (roof) for (const t of [0.4, 0.8, 1.3, 2.1, 3]) { // and over the roofs, even when it is slowing down
+      const d = f.speed * t, top = roof(s.x + (s.vx / f.speed || 0) * d, s.z + (s.vz / f.speed || 0) * d, th >= 0 ? 9 : 3) + 14; const need = Math.atan2(top - s.y, d); if (climb < need) aimPitch = Math.max(aimPitch, Math.min(need + 0.12, 1.1));
+    }
+    const want = hyper ? FLIGHT.hyper : boost ? FLIGHT.boost : th > 0 ? FLIGHT.cruise + (FLIGHT.fast - FLIGHT.cruise) * th : th < 0 ? FLIGHT.cruise + (FLIGHT.idle - FLIGHT.cruise) * -th : FLIGHT.cruise;
+    f.speed = damp(f.speed, want - Math.sin(climb) * 35, hyper ? 0.55 : boost ? 0.9 : fast ? 1.3 : 0.6, dt);
     f.turn = damp(f.turn, clamp(wrapAngle(aimYaw - s.yaw) * 2.4, -1.15, 1.15) * speedK, 5, dt); f.lift = damp(f.lift, clamp((aimPitch - climb) * 2.6, -1, 1.1) * speedK, 5.5, dt);
     s.pitch = clamp(s.pitch - f.lift * dt, -1.3, 1.3); s.yaw = wrapAngle(s.yaw + f.turn * dt); s.roll = damp(s.roll, clamp(-f.turn * 1.35, -1.35, 1.35), 5, dt);
   } else { f.speed = damp(f.speed, 130, 0.3, dt); s.pitch = Math.min(1.2, s.pitch + 0.45 * dt); s.roll += 1.6 * dt; }

@@ -1,14 +1,14 @@
-export type Action = 'jump' | 'run' | 'roll' | 'use' | 'reload' | 'grenade' | 'overdrive' | 'swap' | 'map' | 'pause' | 'horn' | 'radio' | 'next' | 'prev' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'orders' | 'handbrake' | 'nitro';
+export type Action = 'jump' | 'run' | 'roll' | 'use' | 'reload' | 'grenade' | 'overdrive' | 'swap' | 'map' | 'pause' | 'horn' | 'radio' | 'next' | 'prev' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'orders' | 'handbrake' | 'nitro' | 'hyper';
 const KEYS: Record<string, Action[]> = {
   Space: ['jump', 'handbrake'], ShiftLeft: ['run', 'nitro'], ShiftRight: ['run', 'nitro'], KeyC: ['roll'], KeyE: ['use'], KeyF: ['use'], KeyR: ['reload', 'radio'], KeyG: ['grenade'], KeyQ: ['overdrive'], Tab: ['swap'],
-  KeyM: ['map'], Escape: ['pause'], KeyP: ['pause'], KeyH: ['horn'], Digit1: ['w1'], Digit2: ['w2'], Digit3: ['w3'], Digit4: ['w4'], Digit5: ['w5'], KeyX: ['orders'],
+  KeyM: ['map'], Escape: ['pause'], KeyP: ['pause'], KeyH: ['horn'], Digit1: ['w1'], Digit2: ['w2'], Digit3: ['w3'], Digit4: ['w4'], Digit5: ['w5'], KeyX: ['orders'], ControlLeft: ['hyper'], ControlRight: ['hyper'], KeyV: ['hyper'],
 };
-const PAD: Partial<Record<number, Action[]>> = { 0: ['jump', 'handbrake'], 1: ['roll', 'nitro'], 2: ['reload', 'radio'], 3: ['use'], 4: ['prev'], 5: ['grenade'], 8: ['map'], 9: ['pause'], 10: ['run'], 11: ['overdrive'], 12: ['swap'], 13: ['orders'], 14: ['horn'], 15: ['next'] };
+const PAD: Partial<Record<number, Action[]>> = { 0: ['jump', 'handbrake'], 1: ['roll', 'nitro'], 2: ['reload', 'radio', 'hyper'], 3: ['use'], 4: ['prev'], 5: ['grenade'], 8: ['map'], 9: ['pause'], 10: ['run'], 11: ['overdrive'], 12: ['swap'], 13: ['orders'], 14: ['horn'], 15: ['next'] };
 
 /** Keyboard + mouse + gamepad merged into one device-neutral state, sampled once per frame. */
 export class Input {
   moveX = 0; moveY = 0; lookX = 0; lookY = 0; fire = false; aim = false; throttle = 0; steer = 0;
-  usingPad = false; enabled = true; locked = false;
+  usingPad = false; enabled = true; locked = false; /** The page is about to change on purpose. */ leaving = false;
   private keys = new Set<string>(); private held = new Set<Action>(); private hit = new Set<Action>(); private queued = new Set<Action>();
   private mdx = 0; private mdy = 0; private buttons = 0; private padPrev = new Set<number>();
   private canvas: HTMLElement;
@@ -17,17 +17,19 @@ export class Input {
     this.canvas = canvas;
     addEventListener('keydown', e => {
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (e.ctrlKey && this.locked) e.preventDefault(); // Ctrl is a flying key: no saving, bookmarking or searching
       if (e.repeat) return;
       this.keys.add(e.code); this.usingPad = false;
       for (const a of KEYS[e.code] ?? []) this.queued.add(a);
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
+    addEventListener('beforeunload', e => { if (this.locked && !this.leaving && (this.keys.has('ControlLeft') || this.keys.has('ControlRight'))) e.preventDefault(); }); // Ctrl+W closes the tab in some browsers: ask first
     addEventListener('blur', () => { this.keys.clear(); this.buttons = 0; });
     addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX; this.mdy += e.movementY; } });
     canvas.addEventListener('mousedown', e => { if (!this.locked) this.lock(); else this.buttons |= 1 << e.button; });
     addEventListener('mouseup', e => { this.buttons &= ~(1 << e.button); });
     addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('wheel', e => { if (this.locked) this.queued.add(e.deltaY > 0 ? 'next' : 'prev'); }, { passive: true });
+    addEventListener('wheel', e => { if (!this.locked) return; if (e.ctrlKey) e.preventDefault(); this.queued.add(e.deltaY > 0 ? 'next' : 'prev'); }, { passive: false });
     document.addEventListener('pointerlockchange', () => {
       const now = document.pointerLockElement === canvas;
       if (this.locked && !now && this.enabled) this.queued.add('pause'); // browser swallowed Esc

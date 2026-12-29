@@ -1,4 +1,4 @@
-import type { HeroId } from '../config.ts';
+import { REGION, type HeroId, type RegionId } from '../config.ts';
 import type { Language } from '../i18n/i18n.ts';
 import type { DifficultyId } from './difficulty.ts';
 
@@ -29,8 +29,10 @@ export function parseSave(raw: string | null): SaveData | null {
     return ok ? d : null;
   } catch { return null; }
 }
-export const loadSave = () => parseSave(store()?.getItem(SAVE) ?? null);
-export function writeSave(d: SaveData): boolean { try { store()?.setItem(SAVE, JSON.stringify(d)); return true; } catch { return false; } }
+/** Every episode has its own saved game. */
+const slot = (r: RegionId) => (r === 'island' ? SAVE : `${SAVE}.${r}`);
+export const loadSave = (r: RegionId = REGION) => parseSave(store()?.getItem(slot(r)) ?? null);
+export function writeSave(d: SaveData): boolean { try { store()?.setItem(slot(REGION), JSON.stringify(d)); return true; } catch { return false; } }
 export function loadSettings(): Settings {
   try { return { ...DEFAULT_SETTINGS, ...(JSON.parse(store()?.getItem(SETTINGS) ?? '{}') as Partial<Settings>) }; } catch { return { ...DEFAULT_SETTINGS }; }
 }

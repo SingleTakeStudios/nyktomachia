@@ -1,4 +1,5 @@
 import type { Game } from '../game.ts';
+import { CITY } from '../config.ts';
 import { clamp, damp, wrapAngle } from '../core/math.ts';
 import type { RoutePoint } from '../world/roads.ts';
 import type { Vehicle } from './vehicles.ts';
@@ -7,8 +8,8 @@ const STEP = 2, TOWN_SPEED = 17, OPEN_SPEED = 27, SIDE_GRIP = 5.2, BRAKING = 5, 
 /** Evenly spaced samples of the line to drive: position, direction, safe speed and lane offset (metres right of the road centre). */
 export interface DrivePath { x: number[]; z: number[]; dx: number[]; dz: number[]; v: number[]; lane: number[]; town: boolean[] }
 
-/** Turns a road-centre route into a smooth line in the right-hand lane, with a speed for every point on it. Pure. */
-export function buildPath(route: RoutePoint[]): DrivePath {
+/** Turns a road-centre route into a smooth line in the right-hand lane, with a speed for every point on it. `clear` moves a point away from walls that stand too close. */
+export function buildPath(route: RoutePoint[], clear?: (p: { x: number; z: number }) => void): DrivePath {
   const pts = route.filter((p, i) => i === 0 || Math.hypot(p[0] - route[i - 1]![0], p[1] - route[i - 1]![1]) > 0.5), n = pts.length, ox: number[] = [], oz: number[] = [];
   const dir = (i: number) => { const a = pts[clamp(i, 0, n - 2)]!, b = pts[clamp(i, 0, n - 2) + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] as const; };
   for (let i = 0; i < n; i++) { // mitred offset, so both lanes stay parallel to the road through corners
@@ -20,6 +21,7 @@ export function buildPath(route: RoutePoint[]): DrivePath {
   x.push(ox[n - 1]!); z.push(oz[n - 1]!); cap.push(cap[cap.length - 1] ?? TOWN_SPEED); lane.push(lane[lane.length - 1] ?? 0);
   const m = x.length, smooth = (a: number[]) => a.map((v, i) => { const w = Math.min(3, i, m - 1 - i); let s = 0; for (let k = -w; k <= w; k++) s += a[i + k]!; return w ? s / (2 * w + 1) : v; });
   for (let k = 0; k < 2; k++) { x = smooth(x); z = smooth(z); }
+  if (clear) for (let k = 0; k < 3; k++) { if (k) { x = smooth(x); z = smooth(z); } for (let i = 0; i < m; i++) { const p = { x: x[i]!, z: z[i]! }; clear(p); x[i] = p.x; z[i] = p.z; } }
   const dx: number[] = [], dz: number[] = [];
   for (let i = 0; i < m; i++) { const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1), l = Math.hypot(x[b]! - x[a]!, z[b]! - z[a]!) || 1; dx.push((x[b]! - x[a]!) / l); dz.push((z[b]! - z[a]!) / l); }
   const v = cap.map((c, i) => { const a = Math.max(0, i - 2), b = Math.min(m - 1, i + 2), turn = Math.abs(wrapAngle(Math.atan2(dx[b]!, dz[b]!) - Math.atan2(dx[a]!, dz[a]!))) / (Math.max(1, b - a) * STEP); return Math.min(c, Math.sqrt(SIDE_GRIP / Math.max(turn, 1e-4))); });
@@ -36,7 +38,7 @@ export class AutoDriver {
 
   drive(v: Vehicle, dt: number) {
     const map = this.game.hud.map, speed = v.speed, sp = Math.abs(speed), s = v.s;
-    if (map.planId !== this.plan || v !== this.car) { this.plan = map.planId; this.car = v; this.path = map.plan.length > 1 ? buildPath(this.leg(map.plan)) : null; this.i = 0; this.shift = this.lat = this.stuck = this.back = this.tries = this.blocked = this.squeeze = 0; if (this.path) this.track(v, 1e9); }
+    if (map.planId !== this.plan || v !== this.car) { this.plan = map.planId; this.car = v; this.path = map.plan.length > 1 ? buildPath(this.leg(map.plan), this.clearance(v)) : null; this.i = 0; this.shift = this.lat = this.stuck = this.back = this.tries = this.blocked = this.squeeze = 0; if (this.path) this.track(v, 1e9); }
     const p = this.path; if (!p) { v.input = { throttle: sp > 1 ? -Math.sign(speed) * 0.7 : 0, steer: 0, handbrake: sp < 3 }; return; }
     this.track(v, 40); const end = p.x.length - 1, remaining = (end - this.i) * STEP;
     if (remaining < (sp < 1.5 ? 10 : 4) && Math.hypot(p.x[end]! - s.x, p.z[end]! - s.z) < 12) { if (map.waypoint) map.arrive(); v.input = { throttle: sp > 1 ? -Math.sign(speed) * 0.6 : 0, steer: 0, handbrake: sp < 3 }; return; }
@@ -65,6 +67,10 @@ export class AutoDriver {
     const road = plan.slice(1, -1); if (road.length < 2) return plan;
     return d > Math.max(r - 3, 16) && d < 140 && g.world.collision.clear(kerb[0], y(kerb), kerb[1], goal[0], y(goal), goal[1]) ? [...road, goal] : road;
   }
+  /** Would the car clip a wall if it drove `lat` metres to the left of its line for the next few metres? */
+  private room(v: Vehicle, p: DrivePath, lat: number) { const w = this.game.world; return !CITY || [1, 3, 5, 7].every(k => { const i = Math.min(p.x.length - 1, this.i + k), x = p.x[i]! + p.dz[i]! * lat, z = p.z[i]! - p.dx[i]! * lat; return !w.collision.resolve({ x, y: w.height(x, z) + 0.6, z }, v.spec.width / 2 + 0.1, 1.4); }); }
+  /** In Athens the line stays on the asphalt in hairpins, and gives way to the houses that stand in the lane. */
+  private clearance(v: Vehicle) { const w = this.game.world, at = { x: 0, y: 0, z: 0 }; return CITY ? (p: { x: number; z: number }) => { const r = w.roads.nearestPoint(p.x, p.z), wide = Math.max(0.3, r.edge.half - v.spec.width / 2 - 0.2); if (r.dist > wide && r.dist < r.edge.half + 4) { const k = wide / r.dist; p.x = r.x + (p.x - r.x) * k; p.z = r.z + (p.z - r.z) * k; } at.x = p.x; at.z = p.z; at.y = w.height(p.x, p.z) + 0.6; w.collision.resolve(at, v.spec.width / 2 + 0.55, 1.4); p.x = at.x; p.z = at.z; } : undefined; }
   private track(v: Vehicle, window: number) {
     const p = this.path!, from = Math.max(0, this.i - 4), to = Math.min(p.x.length - 1, this.i + window); let bd = Infinity;
     for (let i = from; i <= to; i++) { const d = (p.x[i]! - v.s.x) ** 2 + (p.z[i]! - v.s.z) ** 2; if (d < bd) { bd = d; this.i = i; } }
@@ -104,7 +110,7 @@ export class AutoDriver {
     }
     // Boxed in: ignore the usual overtaking manners and slide past on whichever side needs the smaller detour.
     const still = lead !== null && lead.along < 1 && gapTo(lead) < 12; this.blocked = sp < 1 && still && this.back <= 0 ? this.blocked + dt : 0;
-    if ((this.squeeze -= dt) > 0 && lead && lead.along < 1) { const need = lead.wide + v.spec.width / 2 + 0.6, sides = [lead.d + need, lead.d - need].filter(d => !near.some(o => o !== lead && o.s > 0 && o.s < 14 && inWay(o, d, 0.2))); if (sides.length) this.shift = sides.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)); want = Math.max(gapTo(lead) * 0.8, inWay(lead, this.lat, 0.1) ? 1.6 : 4); }
+    if ((this.squeeze -= dt) > 0 && lead && lead.along < 1) { const need = lead.wide + v.spec.width / 2 + 0.6, sides = [lead.d + need, lead.d - need].filter(d => this.room(v, p, d) && !near.some(o => o !== lead && o.s > 0 && o.s < 14 && inWay(o, d, 0.2))); if (sides.length) this.shift = sides.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)); want = Math.max(gapTo(lead) * 0.8, inWay(lead, this.lat, 0.1) ? 1.6 : 4); }
     else if (this.shift < 0 && !near.some(o => inWay(o, 0) && Math.abs(o.s) < half + o.long + 3)) this.shift = 0;
     else if (lead) want = Math.max(0, lead.along) + (gapTo(lead) - 3.5 - Math.max(0, lead.along) * 0.5) * 0.7;
     this.rude -= dt; if (crossing < Infinity && this.rude <= 0) { want = Math.min(want, (crossing - 7) * 0.8); if (sp < 1.5 && (this.wait += dt) > 2.2) { this.wait = 0; this.rude = 3; } } else if (crossing === Infinity) this.wait = damp(this.wait, 0, 1, dt);

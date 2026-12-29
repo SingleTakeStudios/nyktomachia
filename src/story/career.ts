@@ -1,7 +1,8 @@
+import { WAR } from '../config.ts';
 import { PER_LEVEL, standing } from '../core/ranks.ts';
 import type { Game } from '../game.ts';
 
-const KILL: Record<string, number> = { grunt: 15, drone: 18, brute: 40, walker: 50, titan: 300 }, MISSION: Record<string, number> = { m5: 350, m6: 450, m7: 550, m8: 800, m9: 1200 };
+const KILL: Record<string, number> = { grunt: 15, drone: 18, brute: 40, walker: 50, titan: 300, mite: 5, stalker: 40, lancer: 55, warden: 60, colossus: 800 }, MISSION: Record<string, number> = { m5: 350, m6: 450, m7: 550, m8: 800, m9: 1200, m10: 300, m11: 500, m12: 600, m13: 900, a1: 500, a2: 600, a3: 700, a4: 800, a5: 1500 };
 
 /** The couple's army career. They earn XP together from the day training ends, and every level is a promotion. */
 export class Career {
@@ -11,7 +12,7 @@ export class Career {
     e.on('alienKilled', k => this.add((KILL[k.kind] ?? 10) * (k.by === 'player' ? 1 : k.by === 'partner' ? 0.6 : k.by === 'ally' ? 0.25 : 0)));
     e.on('objectDestroyed', () => this.add(150)); e.on('partnerRevived', () => this.add(20)); e.on('delivery', () => this.add(60)); e.on('missionDone', m => this.add(MISSION[m.id] ?? 0));
   }
-  get enlisted() { return this.game.missions.index >= 4 || this.game.player.uniformed; }
+  get enlisted() { return this.game.missions.index >= WAR.army || this.game.player.uniformed; }
   get now() { return standing(this.xp); }
   /** What experience adds to their health and to the damage of their guns. */
   get health() { return this.enlisted ? PER_LEVEL.health * (this.now.level - 1) : 0; }

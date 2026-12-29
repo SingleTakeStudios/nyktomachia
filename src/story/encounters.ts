@@ -1,7 +1,8 @@
+import { ATHENS, CITY, WAR } from '../config.ts';
 import type { Game } from '../game.ts';
 import { euros, t } from '../i18n/i18n.ts';
 import { TOWNS, runwayDistance, townDistance, SITES } from '../world/layout.ts';
-import type { LineId, Wave } from './missions.ts';
+import { MISSIONS, type LineId, type Wave } from './missions.ts';
 import type { Marker } from './runner.ts';
 
 type Kind = 'nest' | 'raid' | 'ambush' | 'pod';
@@ -28,7 +29,7 @@ export class Encounters {
 
   /** Starts one now. Without a `kind` it takes any that fits where the player is. Returns false when there is no good place. */
   start(kind?: Kind): boolean {
-    const g = this.game, v = g.player.vehicle, fits: Kind[] = kind ? [kind] : (['nest', 'raid', 'pod', ...(v && v.speed > 9 ? ['ambush' as const, 'ambush' as const] : [])] as Kind[]).filter(k => k !== this.last), k = pick(fits), at = this.place(k); if (!at) return false;
+    const g = this.game, v = g.player.vehicle, fits: Kind[] = kind ? [kind] : ([...(CITY ? ['raid' as const] : ['nest' as const, 'raid' as const, 'pod' as const]), ...(v && v.speed > 9 ? ['ambush' as const, 'ambush' as const] : [])] as Kind[]).filter(k => CITY || k !== this.last), k = pick(fits), at = this.place(k); if (!at) return false;
     const p = PLANS[k]; this.last = k; let prop = null; if (k === 'pod' || k === 'nest') { prop = g.assets.model('pod'); prop.position.set(at[0], g.world.height(...at) - 0.4, at[1]); prop.rotation.set(0.22, this.n, 0.12); g.scene.add(prop); }
     this.now = { kind: k, x: at[0], z: at[1], left: p.time, met: false, id: `event${++this.n}`, prop }; g.hud.banner(t(p.title), t(p.text)); g.voice.say([p.line]); return true;
   }
@@ -42,7 +43,7 @@ export class Encounters {
   }
 
   update(dt: number) {
-    const g = this.game, e = this.now, me = g.player.pos; if (g.missions.mission || g.cinematic || g.ui.open) return;
+    const g = this.game, e = this.now, me = g.player.pos; if (!MISSIONS.length || g.missions.active || g.missions.index < WAR.over || g.missions.job || g.cinematic || g.ui.open) return;
     if (!e) { if ((this.next -= dt) > 0 || g.air.jet || g.player.down || g.partner.down || g.aliens.list.some(a => a.alive)) return; this.next = this.start() ? 0 : 8; return; }
     const d = Math.hypot(e.x - me.x, e.z - me.z), plan = PLANS[e.kind];
     if (!e.met) {
@@ -51,6 +52,6 @@ export class Encounters {
     }
     const left = g.aliens.list.filter(a => a.alive && a.wave === e.id);
     if (left.length) { if (d > 900 && left.every(a => a.pos.distanceTo(me) > 700)) { g.hud.toast(t('They got away'), 'bad'); this.clear(); } return; }
-    g.addCash(plan.pay); g.career.add(120); g.hud.toast(t('Island safer: {pay}', { pay: euros(plan.pay) }), 'good'); g.audio.play('mission', { vol: 0.6 }); if (Math.random() < 0.6) g.voice.say(['ev_5']); g.stats.encounters = (g.stats.encounters ?? 0) + 1; this.now = null; e.prop?.removeFromParent(); this.next = 100 + Math.random() * 110; g.save();
+    g.addCash(plan.pay); g.career.add(120); g.hud.toast(t(ATHENS ? 'Athens safer: {pay}' : CITY ? 'Thessaloniki safer: {pay}' : 'Island safer: {pay}', { pay: euros(plan.pay) }), 'good'); g.audio.play('mission', { vol: 0.6 }); if (Math.random() < 0.6) g.voice.say(['ev_5']); g.stats.encounters = (g.stats.encounters ?? 0) + 1; this.now = null; e.prop?.removeFromParent(); this.next = 100 + Math.random() * 110; g.save();
   }
 }

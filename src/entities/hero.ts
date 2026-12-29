@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HEROES, type HeroId } from '../config.ts';
+import { CITY, HEROES, type HeroId } from '../config.ts';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/math.ts';
 import type { Game } from '../game.ts';
 import { t } from '../i18n/i18n.ts';
@@ -91,7 +91,9 @@ export class Hero implements Foe, Shooter {
     }
     // Refuse to walk up cliffs.
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt, rise = w.height(nx, nz) - ground, run = Math.hypot(this.vel.x, this.vel.z) * dt;
-    if (!(rise > run * 1.5 && run > 1e-4 && this.grounded)) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x *= 0.2; this.vel.z *= 0.2; }
+    const wet = CITY && ground + rise < 1.2 && rise < 0; // the quay has no steps: nobody could climb out again
+    if (wet) { if (w.height(nx, this.pos.z) >= 1.2) this.pos.x = nx; else if (w.height(this.pos.x, nz) >= 1.2) this.pos.z = nz; }
+    else if (!(rise > run * 1.5 && run > 1e-4 && this.grounded)) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x *= 0.2; this.vel.z *= 0.2; }
     w.collision.resolve(this.pos, 0.36, 1.75);
     const g2 = Math.max(w.height(this.pos.x, this.pos.z), -1.25);
     this.vel.y -= 15 * dt; this.descend(dt, g2); this.pos.y += this.vel.y * dt;

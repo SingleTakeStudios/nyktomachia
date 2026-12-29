@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { HEROES, otherHero } from '../config.ts';
+import { ATHENS, HEROES, THESSALONIKI, WAR, otherHero } from '../config.ts';
 import type { Game } from '../game.ts';
 import { language, t } from '../i18n/i18n.ts';
 import greek from './lines.el.json';
 import lines from './lines.json';
 import type { LineId } from './missions.ts';
 
-const NAMES: Record<string, string> = { dora: 'Dora', sgt: 'Sgt. Drakos', prof: 'Prof. Galanis', radio: 'Radio Meltemi', nar: 'Narrator', sol: 'Soldier', envoy: 'UN envoy', civ_f: 'Islander', civ_m: 'Islander' };
+const NAMES: Record<string, string> = { dora: 'Dora', sgt: 'Sgt. Drakos', prof: 'Prof. Galanis', radio: 'Radio Meltemi', nar: 'Narrator', sol: 'Soldier', envoy: 'UN envoy', irini: 'Irini', stratos: 'Stratos', mother: 'The pilot\'s mother', ...(ATHENS ? { civ_f: 'Athenian', civ_m: 'Athenian' } : THESSALONIKI ? { civ_f: 'Passer-by', civ_m: 'Passer-by' } : { civ_f: 'Islander', civ_m: 'Islander' }) };
 
 /** Dialogue queue, subtitles and contextual barks. Story lines always win over barks. */
 export class VoiceDirector {
@@ -48,6 +48,6 @@ export class VoiceDirector {
     const next = this.queue.shift(); if (next) { this.play(next); return; }
     const g = this.game, v = g.player.vehicle;
     if (!v || g.aliens.list.some(a => a.alive)) return;
-    if ((this.radioT -= dt) < 0 && !g.missions.scripted) { this.radioT = 70 + Math.random() * 50; const set: LineId[] = g.invaded ? ['r_b1', 'r_b2', 'r_b3', 'b_drive', 'b_drive2', 'b_drive3'] : g.missions.index >= 9 ? ['r_c1', 'r_c2', 'r_c3', 'b_drive2', 'b_fast'] : ['r_a1', 'r_a2', 'r_a3', 'b_fast']; this.bark(set[Math.floor(Math.random() * set.length)]!, 240); }
+    if ((this.radioT -= dt) < 0 && !g.missions.scripted) { this.radioT = 70 + Math.random() * 50; const set: LineId[] = THESSALONIKI ? ['rt_1', 'rt_2', 'b_drive', 'b_drive2', 'b_drive3'] : ATHENS ? ['ra_1', 'ra_2', 'ra_3', 'b_drive', 'b_drive2', 'b_drive3'] : g.invaded ? ['r_b1', 'r_b2', 'r_b3', 'b_drive', 'b_drive2', 'b_drive3'] : g.missions.index >= WAR.over ? ['r_c1', 'r_c2', 'r_c3', 'b_drive2', 'b_fast'] : ['r_a1', 'r_a2', 'r_a3', 'b_fast']; this.bark(set[Math.floor(Math.random() * set.length)]!, 240); }
   }
 }

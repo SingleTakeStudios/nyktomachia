@@ -46,6 +46,8 @@ export class Rig {
     this.current = a; this.currentName = name; this.oneShot = hold ?? a.getClip().duration / speed;
   }
   release() { this.oneShot = 0; this.currentName = ''; }
+  /** Opacity, for models whose materials were made transparent. */
+  fade(o: number) { for (const m of this.materials) if (m.transparent) { m.opacity = o; m.depthWrite = o > 0.5; } this.body.traverse(x => { if (x instanceof THREE.Mesh) x.castShadow = o > 0.4; }); }
   hitFlash() { this.flash = 1; }
 
   update(dt: number) {

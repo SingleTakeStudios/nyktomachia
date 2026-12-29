@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLIGHT } from '../entities/flight.ts';
 import type { Game } from '../game.ts';
 import { clamp, damp, dampAngle } from './math.ts';
 
@@ -26,8 +27,8 @@ export class CameraRig {
   private fly(dt: number) {
     const g = this.game, v = g.player.vehicle!, i = g.input, cam = g.camera, s = v.s, close = this.firstPerson, k = g.fx.shake * (close ? 0.05 : 0.2);
     this.yaw -= i.lookX * 0.8; this.pitch = clamp(this.pitch - i.lookY * 0.8, -1.25, 1.2); if (s.grounded) { this.yaw = dampAngle(this.yaw, s.yaw, i.lookX ? 0 : 1.5, dt); }
-    if (Math.hypot(s.x, s.z) > 5400) this.yaw = dampAngle(this.yaw, Math.atan2(-s.x, -s.z), 2.5, dt);
-    this.fov = damp(this.fov, (close ? 70 : 60) + clamp(v.speed / 30, 0, 9) + (v.nitro.on ? 14 : 0), 4, dt); cam.fov = this.fov; cam.updateProjectionMatrix(); const f = this.forward(new THREE.Vector3());
+    if (Math.hypot(s.x, s.z) > FLIGHT.edge) this.yaw = dampAngle(this.yaw, Math.atan2(-s.x, -s.z), 2.5, dt);
+    this.fov = damp(this.fov, (close ? 70 : 60) + clamp(v.speed / 30, 0, 9) + (v.input.hyper ? 14 + clamp((v.speed - 340) / 45, 0, 16) : v.nitro.on ? 14 : 0), 4, dt); cam.fov = this.fov; cam.updateProjectionMatrix(); const f = this.forward(new THREE.Vector3());
     if (close) v.root.localToWorld(cam.position.set(0, 2.05, 5)); else { this.dist = damp(this.dist, 21 + clamp(v.speed / 45, 0, 7), 3, dt); cam.position.set(s.x, s.y + 1.2, s.z).addScaledVector(f, -this.dist); cam.position.y += 5.2 * Math.max(0.35, Math.cos(this.pitch)); cam.position.y = Math.max(cam.position.y, g.world.height(cam.position.x, cam.position.z) + 1.5, 1.5); }
     cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.lookAt(f.add(cam.position)); cam.rotateZ(s.roll * (close ? 0.85 : 0.22) * -1); this.look.set(s.x, s.y + 2, s.z); this.inside = false;
   }
