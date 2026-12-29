@@ -73,6 +73,17 @@ Used in the opening and in the fleet scene. Resized, cropped and converted by `t
 
 **The cloud image requires attribution.** Changes: converted to greyscale WebP.
 
+## Maps of Athens and Thessaloniki
+
+Downloaded by `tools/maps/fetch.sh` and turned into `public/maps/<city>.map` and `src/world/<city>/places.json` by `tools/maps/build.py`.
+
+| Used for | Source | Licence |
+|---|---|---|
+| Streets, buildings, parks and trees | [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), by Mapzen and partners | [Several open sources, each with its own attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
+
+**OpenStreetMap requires attribution, and the four files made from it stay under the ODbL.** Changes: simplified outlines, narrower or wider streets where houses stood in the way, missing heights guessed, extra trees. The monuments are modelled by hand in `src/world/<city>/landmarks.ts`.
+
 ## Leaves and bark on the trees
 
 The tree models are our own. The images on them are arranged and recoloured from these photographs by `tools/textures/leaves.py`. All are CC0 1.0; the pine needles are drawn by the script.
@@ -96,7 +107,7 @@ Licensed under CC BY 4.0, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md). The code i
 - **43 models** in `public/models/own/` (fighter jet, alien jet, hangar, van, mothership, spire, beacon, buildings, trees, pickups and more): generated in Blender by `tools/blender/build_models.py` and `tools/blender/trees.py`, written by Claude.
 - **Voices** in `public/audio/voice/` (English) and `public/audio/voice/el/` (Greek): acted by [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (Apache 2.0) by OpenBMB in the stock voices of [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by hexgrad, both run locally. No real person cloned. The takes were checked with [Whisper](https://github.com/openai/whisper) by OpenAI and [Resemblyzer](https://github.com/resemble-ai/Resemblyzer) by Resemble AI.
 - **Music and sound effects**: composed and synthesised in code by Claude (`tools/audio/music.py`). No samples.
-- **Island, city, roads, sky and sea**: generated at load time by the code in `src/world/`.
+- **Island, its towns and roads, sky and sea**: generated at load time by the code in `src/world/`.
 
 ## Software and fonts
 

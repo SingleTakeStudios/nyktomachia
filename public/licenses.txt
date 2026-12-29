@@ -1,4 +1,4 @@
-Licences of the open-source software and fonts inside this game.
+Licences of the open-source software, fonts and map data inside this game.
 The licence of the people is in models/people/LICENSE.txt. Every other credit is in CREDITS.md and on the About page.
 
 ==============================================================================
@@ -152,3 +152,18 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==============================================================================
+
+Maps of Athens and Thessaloniki  (maps/athens.map, maps/thessaloniki.map)
+
+Contains information from OpenStreetMap, made available under the Open Database
+License (ODbL) 1.0. (c) OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The files are databases derived from OpenStreetMap and are available under the
+same licence. The scripts that make them are in tools/maps/ in the source code.
+
+Heights: Terrain Tiles on AWS, by Mapzen and partners. Sources and attribution:
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
