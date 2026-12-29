@@ -19,6 +19,8 @@
     "assets:elevenlabs": "node tools/audio/elevenlabs.mjs",
     "test:systems": "node tests/e2e/systems.mjs",
     "test:autodrive": "node tests/e2e/autodrive.mjs",
+    "test:borders": "node tests/e2e/borders.mjs",
+    "test:thessaloniki": "node tests/e2e/thessaloniki.mjs",
     "test:controls": "npm run build && node tests/e2e/controls.mjs"
   },
   "dependencies": {

@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CollisionWorld } from '../../src/world/collision.ts';
 import { NITRO, VEHICLES, newVehicleState, stepNitro, stepVehicle } from '../../src/entities/vehiclePhysics.ts';
-import { MISSIONS, flagsBefore, phases } from '../../src/story/missions.ts';
+import { ATHENS_MISSIONS } from '../../src/story/missions.athens.ts';
+import { THESSALONIKI_MISSIONS } from '../../src/story/missions.thessaloniki.ts';
+import { ATHENS_LAYOUT, ATHENS_SITES } from '../../src/world/athens/layout.ts';
+import { THESSALONIKI_LAYOUT, THESSALONIKI_SITES } from '../../src/world/thessaloniki/layout.ts';
+import { MISSIONS as ISLAND, flagsBefore, phases } from '../../src/story/missions.ts';
 import { parseSave } from '../../src/core/save.ts';
 import { Arsenal } from '../../src/combat/weapons.ts';
 import { HEROES } from '../../src/config.ts';
@@ -14,6 +18,7 @@ import { WEAPONS } from '../../src/combat/weapons.ts';
 import { setLanguage, t } from '../../src/i18n/i18n.ts';
 import { MAILBOXES, SITES, TOWNS, placeName } from '../../src/world/layout.ts';
 
+const MISSIONS = [...ISLAND, ...ATHENS_MISSIONS, ...THESSALONIKI_MISSIONS];
 const lines = JSON.parse(readFileSync('src/story/lines.json', 'utf8')) as Record<string, [string, string]>;
 const flat = new CollisionWorld(() => 0), DT = 1 / 80;
 const drive = (id: string, s: number, throttle: number, steer = 0, world = flat, st = newVehicleState(0, 0, 0, 0), handbrake = false) => { for (let i = 0; i < s / DT; i++) stepVehicle(st, VEHICLES[id]!, { throttle, steer, handbrake }, DT, world); return st; };
@@ -47,14 +52,14 @@ test('the jet takes off, goes where the pilot looks, pulls up before the ground,
   s.x = 0; s.z = 0; s.y = 400; let low = 1e9; const dive = go(30, { yaw: 0, pitch: -1.2 }, () => { low = Math.min(low, s.y - ground(s.x)); }); assert.ok(!dive.crash && !dive.landed && low > 4, `lowest ${low.toFixed(0)} m`); // the pilot wants to hit the ground, the jet does not
   s.y = 60; const down = go(40, { throttle: -1, pitch: -0.07 }); assert.ok(down.landed && !down.crash && s.grounded); go(12, { throttle: -1 }); assert.equal(f.speed, 0);
   Object.assign(s, { y: 500, grounded: false, pitch: 0 }); f.speed = 200; assert.ok(go(30, null).crash > 30);
-  Object.assign(s, { x: 0, z: 5600, y: 800, grounded: false, pitch: 0, yaw: 0 }); f.speed = 175; go(30, { yaw: 0 }); assert.ok(s.z < 5500, 'turned back at the edge of the map');
+  Object.assign(s, { x: 0, z: 11400, y: 800, grounded: false, pitch: 0, yaw: 0 }); f.speed = 175; go(30, { yaw: 0 }); assert.ok(s.z < 11300, 'turned back at the edge of the map');
 });
 test('raycasts hit rotated boxes and the ground', () => {
   const w = new CollisionWorld(() => 0); w.addBox(0, 50, 10, 10, Math.PI / 4, 0, 10); const h = w.raycast(0, 2, 0, 0, 0, 1, 100)!; assert.ok(h.kind === 'solid' && Math.abs(h.t - (50 - Math.SQRT2 * 5)) < 0.1);
   const g = w.raycast(0, 10, 0, 0, -1, 0, 50)!; assert.ok(g.kind === 'ground' && Math.abs(g.t - 10) < 0.1); assert.equal(w.raycast(0, 20, 0, 0, 0, 1, 100), null);
 });
 test('missions only reference real lines, voice clips and sites', () => {
-  for (const m of MISSIONS) for (const s of m.steps) { if ('lines' in s) for (const l of Object.values(s.lines ?? {}) as string[]) assert.ok(lines[l], `${m.id}: ${l}`); if (s.do === 'destroy') for (const i of s.ids) assert.ok(SITES.some(v => v.id === i)); }
+  for (const m of MISSIONS) for (const s of m.steps) { if ('lines' in s) for (const l of Object.values(s.lines ?? {}) as string[]) assert.ok(lines[l], `${m.id}: ${l}`); if (s.do === 'destroy') for (const i of s.ids) assert.ok((m.id[0] === 'a' ? ATHENS_SITES : m.id[0] === 't' ? THESSALONIKI_SITES : SITES).some(v => v.id === i)); }
   for (const [id, [role]] of Object.entries(lines)) for (const w of role === 'lead' || role === 'partner' ? ['danae', 'nikos'] : [role]) for (const l of ['', 'el/']) assert.ok(existsSync(`public/audio/voice/${l}${id}.${w}.mp3`), `missing voice ${l}${id}.${w}`);
 });
 test('missions that can be failed have a checkpoint first', () => { for (const m of MISSIONS) { const c = m.steps.findIndex(s => s.do === 'checkpoint'), f = m.steps.findIndex(s => ['goto', 'deliver', 'waves', 'defend', 'destroy', 'takeoff', 'airstrike'].includes(s.do)); assert.ok(c >= 0 && c < f, m.id); } });
@@ -72,12 +77,13 @@ test('every text on screen and every spoken line has a Greek version', () => {
   const need = new Set<string>(), el = JSON.parse(readFileSync('src/i18n/el.json', 'utf8')) as Record<string, string>, subs = JSON.parse(readFileSync('src/story/lines.el.json', 'utf8')) as Record<string, string>;
   // literals passed to t() and to the small helpers around it, anywhere in the source
   for (const f of readdirSync('src', { recursive: true }) as string[]) if (f.endsWith('.ts')) for (const m of readFileSync(`src/${f}`, 'utf8').matchAll(/\b(?:t|tr|h|head)\(((?:[^()'"]|'(?:[^'\\]|\\.)*')*)/g)) for (const q of m[1]!.matchAll(/'((?:[^'\\]|\\.)*)'/g)) if (/^[A-Z[{(+\d]/.test(q[1]!) && q[1]!.length > 2) need.add(q[1]!.replace(/\\'/g, "'"));
-  for (const m of readFileSync('index.html', 'utf8').matchAll(/data-t="([^"]+)"/g)) need.add(m[1]!);
+  for (const m of readFileSync('index.html', 'utf8').matchAll(/data-(?:t|athens|thessaloniki)="([^"]+)"/g)) need.add(m[1]!);
+  for (const m of readFileSync('src/ui/ui.ts', 'utf8').matchAll(/(?:island|athens|thessaloniki): \['([^']+)', '([^']+)'\]/g)) { need.add(m[1]!); need.add(m[2]!); }
   for (const m of readFileSync('src/ui/ui.ts', 'utf8').matchAll(/(?:range|check|pick)\('\w+', '([^']+)'/g)) need.add(m[1]!);
-  for (const m of readFileSync('src/story/cutscenes.ts', 'utf8').matchAll(/card: \['([^']+)', '([^']+)'\]/g)) { need.add(m[1]!); need.add(m[2]!); }
+  for (const m of (readFileSync('src/story/cutscenes.ts', 'utf8') + readFileSync('src/story/cutscenes.athens.ts', 'utf8') + readFileSync('src/story/cutscenes.thessaloniki.ts', 'utf8')).matchAll(/card: \['([^']+)', '([^']+)'\]/g)) { need.add(m[1]!); need.add(m[2]!); }
   for (const m of readFileSync('src/story/encounters.ts', 'utf8').matchAll(/(?:title|text): '([^']+)'/g)) need.add(m[1]!); for (const p of MISSIONS.flatMap(phases)) need.add(p.name); for (const s of MISSIONS.flatMap(m => m.steps)) if (s.do === 'take') need.add(s.prompt);
   for (const m of MISSIONS) for (const s of [m.title, m.brief, m.start?.text, ...m.steps.flatMap(s => ['text' in s ? s.text : '', 'hint' in s ? s.hint : ''])]) if (s) need.add(s);
-  for (const v of [...RANKS, ...Object.values(HEROES).flatMap(h => [h.name, h.blurb]), ...Object.values(DIFFICULTY).flatMap(d => [d.name, d.text]), ...[...Object.values(VEHICLES), JET].map(x => x.name), ...Object.values(WEAPONS).map(w => w.name), ...[...TOWNS, ...SITES, ...MAILBOXES].map(p => p.name)]) need.add(v);
+  for (const v of [...RANKS, ...Object.values(HEROES).flatMap(h => [h.name, h.blurb]), ...Object.values(DIFFICULTY).flatMap(d => [d.name, d.text]), ...[...Object.values(VEHICLES), JET].map(x => x.name), ...Object.values(WEAPONS).map(w => w.name), ...[...TOWNS, ...SITES, ...MAILBOXES, ...ATHENS_SITES, ...THESSALONIKI_SITES, ...[ATHENS_LAYOUT, THESSALONIKI_LAYOUT].flatMap(l => [...l.towns, ...l.boxes])].map(p => p.name), ...ATHENS_LAYOUT.names, ...THESSALONIKI_LAYOUT.names]) need.add(v);
   for (let x = -5000; x <= 5000; x += 250) for (let z = -5000; z <= 5000; z += 250) need.add(placeName(x, z));
   assert.deepEqual([...need].filter(k => !el[k]), []); assert.deepEqual(Object.keys(lines).filter(k => !subs[k]), []);
   const values = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort(), marks = (s: string) => (s.match(/\[[^\]]+\]/g) ?? []).length;
@@ -86,7 +92,7 @@ test('every text on screen and every spoken line has a Greek version', () => {
 });
 test('the couple can only be recruited after the first fight, and get help wherever something must be destroyed', () => {
   const m4 = MISSIONS[3]!.steps.map(s => (s.do === 'scene' ? s.id : s.do)); assert.ok(m4.indexOf('waves') < m4.indexOf('recruit') && m4.indexOf('recruit') < m4.indexOf('training'));
-  assert.deepEqual(MISSIONS.flatMap(m => m.steps.flatMap(s => (s.do === 'scene' ? [`${m.id}:${s.id}`] : []))), ['m1:intro', 'm2:signal', 'm3:arrival', 'm4:recruit', 'm4:training', 'm8:breach', 'm9:landing', 'm9:lift', 'm9:launch', 'm9:shipfall', 'm9:debrief']);
+  assert.deepEqual(MISSIONS.flatMap(m => m.steps.flatMap(s => (s.do === 'scene' ? [`${m.id}:${s.id}`] : []))), ['m1:intro', 'm2:signal', 'm3:arrival', 'm4:recruit', 'm4:training', 'm8:breach', 'm9:landing', 'm9:lift', 'm9:launch', 'm9:shipfall', 'm9:debrief', 'm13:ferry', 'a1:athens', 'a2:lights', 'a5:severed', ...['scramble', 'landing', 'lift', 'launch', 'shipfall', 'freed'].map(s => `a6:${s}`), 't1:gulf', 't5:severed', ...['scramble', 'landing', 'lift', 'launch', 'shipfall', 'horns'].map(s => `t6:${s}`)]);
   for (const m of MISSIONS) for (const s of m.steps) if (s.do === 'destroy') assert.ok(s.squad.n >= 3, m.id);
 });
 test('XP climbs one rank per level, up to the top and no further', () => {
