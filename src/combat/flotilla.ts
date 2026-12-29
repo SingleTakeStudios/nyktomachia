@@ -33,7 +33,7 @@ export class Flotilla {
   /** Whether a hit does anything. Says why when it does not. */
   strike(id: string): boolean {
     const g = this.game, s = this.ships.find(q => q.spec.id === id)!; if (this.exposed && !s.spec.sealed) { this.hurt = g.time; this.last = s; return true; }
-    if (g.time > this.told + 8) { this.told = g.time; g.hud.toast(t(s.spec.sealed && this.exposed ? 'This ship guards the way to Xanthi. Its shield will hold until the next episode.' : 'The big mothership shields the small ones. Bring that one down first.'), 'bad'); } return false;
+    if (g.time > this.told + 8) { this.told = g.time; g.hud.toast(t(s.spec.sealed && this.exposed ? 'This ship guards the way to Xanthi. Its shield cannot be broken yet.' : 'The big mothership shields the small ones. Bring that one down first.'), 'bad'); } return false;
   }
   sink(id: string) {
     const g = this.game, s = this.ships.find(q => q.spec.id === id)!; g.stats[this.key(id)] = 1; s.fall = 0; s.boom = 0; s.core.visible = false; g.addCash(1000); g.career.add(250); g.audio.play('mothership', { vol: 0.9 }); g.fx.shake = 1.2;
