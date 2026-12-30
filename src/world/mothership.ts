@@ -23,14 +23,17 @@ export const underShip = (x: number, y: number, z: number) => (y > SHIP.y ? 0 : 
 /** The mothership at its real size. Plates and lit windows are drawn by the shader, because at this scale the model alone would look bare. */
 export function buildMothership(assets: Assets): THREE.Object3D {
   const ship = assets.model('mothership'), skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.35, side: THREE.DoubleSide }), glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }); glow.color.setScalar(1.5);
-  const toShip = { value: new THREE.Matrix4() }; ship.updateMatrixWorld(true);
+  const plates = { value: assets.texture('plates') }, toShip = { value: new THREE.Matrix4() }; ship.updateMatrixWorld(true);
   skin.onBeforeCompile = s => {
-    s.uniforms.toShip = toShip; // compressed models store their points in units of their own
+    s.uniforms.toShip = toShip; s.uniforms.plates = plates; // compressed models store their points in units of their own
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform mat4 toShip;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = (toShip * vec4(position, 1.)).xyz * vec3(${SHIP.wide.toFixed(1)}, ${SHIP.tall.toFixed(1)}, ${SHIP.wide.toFixed(1)});`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; vec3 gLamp = vec3(0.);\n#include <nykto_noise>')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform sampler2D plates; vec3 gLamp = vec3(0.), gSlope = vec3(0.);\n#include <nykto_noise>')
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + mothershipColor)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(gSlope, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gLamp + diffuseColor.rgb * vec3(.30, .22, .42);');
   };
   ship.traverse(o => { if (!(o instanceof THREE.Mesh)) return; const lit = o.material instanceof THREE.MeshStandardMaterial; o.material = lit ? skin : glow; if (lit) toShip.value.copy(o.matrixWorld); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; });
   ship.scale.set(SHIP.wide, SHIP.tall, SHIP.wide); ship.position.set(SHIP.x, SHIP.y, SHIP.z); return ship;
 }
+/** One of the small ships over the cities, in the same units as the big one, so that the hull heights above hold for it too. */
+export function buildSmallShip(assets: Assets): THREE.Object3D { const ship = assets.model('smallship'); ship.traverse(o => { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; }); return ship; }

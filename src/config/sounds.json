@@ -1,0 +1,14 @@
+{
+  "takes": { "rifle": 3, "pistol": 3, "shotgun": 2, "explosion": 3, "crash": 2, "flyby": 2 },
+  "loops": { "cicadas": 40, "gulls": 45, "traffic_newyork": 45, "traffic_paris": 40, "traffic_mumbai": 9.5, "rain": 22, "sandstorm": 45, "jet": 10, "burner": 22, "van": 18, "heavy": 10 },
+  "places": {
+    "island": [{ "sound": "cicadas", "vol": 0.3, "war": 0 }, { "sound": "gulls", "vol": 0.6, "war": 0.2, "near": [300, 3100, 650] }],
+    "athens": [{ "sound": "cicadas", "vol": 0.16, "war": 0 }],
+    "home": [{ "sound": "cicadas", "vol": 0.22, "war": 0 }],
+    "newyork": [{ "sound": "traffic_newyork", "vol": 0.55, "war": 0.4 }],
+    "paris": [{ "sound": "traffic_paris", "vol": 0.45, "war": 0.4 }],
+    "mumbai": [{ "sound": "rain", "vol": 0.4, "war": 1 }, { "sound": "traffic_mumbai", "vol": 0.45, "war": 0.4 }],
+    "dubai": [{ "sound": "sandstorm", "vol": 0.22, "war": 1 }],
+    "cairo": [{ "sound": "sandstorm", "vol": 0.18, "war": 1 }]
+  }
+}

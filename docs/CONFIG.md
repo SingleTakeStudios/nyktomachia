@@ -9,12 +9,14 @@ Everything that is a number, a name or a list, and not a rule, is in `src/config
 | `difficulty.json` | The four difficulties: damage taken, strength and number of aliens, allies, supplies |
 | `aliens.json` | Health, speed, weapons, reward and looks of every alien |
 | `weapons.json`, `reloads.json` | The five guns: damage, rate, magazine, range, how they are held; and how each is reloaded |
+| `traffic.json` | Which cars drive around in each place and how often (`mix` is for every region without its own list), how many at once (`cap`, and `capAtWar`), and how wide half a road must be for anything longer than six metres to appear on it or turn into it (`wide`, in metres) |
 | `vehicles.json`, `driving.json` | Cars and the motorcycle; nitro, brakes and gravity for all of them |
 | `jet.json` | The jet and the flyer: speeds over the island and over cities, cannon, rockets, laser, and what the big mothership can take |
 | `ranks.json` | Names of the ranks, XP per level, what a level gives |
 | `gifts.json`, `upgrades.json` | What free cities give; what the drop boxes sell |
 | `encounters.json` | The small alien missions after the war |
 | `talks.json`, `tips.json` | What the couple talk about on the road; tips on the loading screen |
+| `sounds.json` | `takes`: how many takes there are of an effect (`rifle`, `rifle2`, …); the game picks one at random. `loops`: exact length in seconds of the sounds that repeat, as `tools/audio/recorded.py` cuts them. `places`: what each region sounds like in the background: `sound`, `vol`, `war` (the part that is left during the occupation) and `near` (x, z and radius, if it is only heard round one spot) |
 | `music.json` | Loop lengths, radio stations, songs that make way for battle music |
 | `heroes.json`, `skyline.json`, `app.json` | The couple; cities with a ship above them, seen from space; title and studio |
 

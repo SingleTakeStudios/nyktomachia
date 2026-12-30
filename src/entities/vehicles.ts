@@ -12,12 +12,24 @@ import { newHoming, stepHoming, type Homing } from './autopilot.ts';
 import { FLIGHT, FLYER, JET, newFlight, stepFlight } from './flight.ts';
 import { hullBelow } from '../world/mothership.ts';
 import type { Hero } from './hero.ts';
-import { VEHICLES, newVehicleState, stepNitro, stepVehicle, type DriveInput, type VehicleSpec, type VehicleState } from './vehiclePhysics.ts';
+import traffic from '../config/traffic.json' with { type: 'json' };
+import { REGION } from '../config.ts';
+import { Motor } from '../audio/audio.ts';
+import { VEHICLES, circles, newVehicleState, stepNitro, stepVehicle, type DriveInput, type VehicleSpec, type VehicleState } from './vehiclePhysics.ts';
 
 const PAINT = [0xe9e4d8, 0x2a8f8a, 0xd8463c, 0x3a5fa8, 0xf2b84b, 0x3b3f46, 0xe88fa8, 0x8fb8d8];
+/** The mix of cars on the roads here, every kind as often as its weight in config/traffic.json. */
+const KINDS = Object.entries((traffic.regions as Record<string, Record<string, number>>)[REGION] ?? traffic.mix).flatMap(([kind, n]) => Array<string>(n).fill(kind));
 const REST: DriveInput = { throttle: 0, steer: 0, handbrake: false };
 
+/** Gives a car its colour. The texture is grey where the paint is, and its alpha says how much of it is paint: a quarter means all of it. */
+function painted(m: THREE.MeshStandardMaterial, colour: string | number): THREE.MeshStandardMaterial {
+  const p = m.clone(); p.color.set(colour); p.customProgramCacheKey = () => 'paint';
+  p.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 coat = texture2D(map, vMapUv); diffuseColor.rgb = coat.rgb * mix(diffuse, vec3(1.), clamp((coat.a - .25) / .75, 0., 1.));'); }; return p;
+}
+
 export class Vehicle {
+  /** What it sounds like. */ get motor(): Motor { const s = this.spec; return s.bike ? Motor.Bike : s.model === 'van' || s.model === 'post' || s.model === 'service' ? Motor.Van : s.mass >= 3 ? Motor.Heavy : Motor.Car; }
   readonly root = new THREE.Group(); readonly spec: VehicleSpec; readonly s: VehicleState;
   driver: Hero | null = null; passenger: Hero | null = null; health: number; tag = ''; dead = false; burn = 0; input: DriveInput = { ...REST }; settle = 0; /** Seconds since it was last hit. */ calm = 9; readonly nitro = { tank: 1, on: false, spent: false }; /** Seconds left in which nothing can harm the vehicle, its riders or the parcel: all through nitro and until it has slowed down again. The jet has no such luck. */ guard = 0;
   /** Set while an AI driver follows the road graph. */
@@ -26,21 +38,22 @@ export class Vehicle {
   lane: { edge: RoadEdge; from: number; d: number; speed: number; cruise: number } | null = null;
   /** The jet has been left in the air and flies home by itself. */
   auto: Homing | null = null;
-  readonly flight = newFlight(); private gear: THREE.Object3D | null = null; private cone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null; /** The colour of the jet's flame now, on its way to the next one. */ private flame = FIRE.normal.clone();
+  readonly flight = newFlight(); private gear: THREE.Object3D | null = null; private pilot: THREE.Object3D | null = null; private cone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null; /** The colour of the jet's flame now, on its way to the next one. */ private flame = FIRE.normal.clone();
   private wheels: { pivot: THREE.Group; front: boolean }[] = []; private body: THREE.Object3D; private hood: THREE.Vector3 | null = null;
   constructor(game: Game, kind: string, x: number, z: number, yaw: number, paint: string | number = PAINT[Math.floor(Math.random() * PAINT.length)]!) {
     this.spec = kind === 'jet' ? (THEIRS ? FLYER : JET) : VEHICLES[kind]!; this.s = newVehicleState(x, game.world.collision.bed(x, z), z, yaw); this.health = this.spec.health;
-    this.body = game.assets.model(this.spec.model); this.body.scale.multiplyScalar(this.spec.scale); if (kind === 'van') livery(this.body, true); if (kind === 'van' && MUMBAI) this.root.add(drums()); if (this.spec.bike) this.body.rotation.y += Math.PI; this.root.add(this.body); this.root.updateMatrixWorld(true);
+    this.body = game.assets.model(this.spec.model); this.body.scale.multiplyScalar(this.spec.scale); if (kind === 'van') livery(this.body); if (kind === 'van' && MUMBAI) this.root.add(drums()); this.root.add(this.body); this.root.updateMatrixWorld(true);
     const tops: THREE.Object3D[] = [];
     this.body.traverse(o => {
       if (/wheel/i.test(o.name) && !/wheel/i.test(o.parent?.name ?? '')) tops.push(o);
-      if (o instanceof THREE.Mesh && kind !== 'police' && (o.material as THREE.Material).name === 'White') { const m = (o.material as THREE.MeshStandardMaterial).clone(); m.color.set(paint); m.roughness = 0.35; o.material = m; }
+      if (!(o instanceof THREE.Mesh)) return; const m = o.material as THREE.MeshStandardMaterial;
+      if (m.name === 'Paint') o.material = painted(m, paint); else if (m.name === 'White') { o.material = m.clone(); o.material.color.set(paint); o.material.roughness = 0.35; }
     });
     for (const w of tops) {
       const c = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()), pivot = new THREE.Group();
       this.root.add(pivot); pivot.position.copy(c); pivot.updateMatrixWorld(true); pivot.attach(w); pivot.rotation.order = 'YXZ'; this.wheels.push({ pivot, front: c.z > 0 });
     }
-    if (this.spec.air) { this.gear = this.body.getObjectByName('Gear') ?? null; this.cone = new THREE.Mesh(CONE, CONE_SKIN.clone()); this.cone.position.set(0, 1.1, -7.75); this.root.add(this.cone); }
+    if (this.spec.air) { this.gear = this.body.getObjectByName('Gear') ?? null; this.cone = new THREE.Mesh(CONE, CONE_SKIN.clone()); this.cone.position.set(0, THEIRS ? 1.9 : 1.97, THEIRS ? -4.3 : -7.4); this.pilot = this.body.getObjectByName('Pilot') ?? null; this.root.add(this.cone); }
     this.sync(0); game.scene.add(this.root);
   }
   /** Just above the bonnet, in vehicle space: where the driver's first-person camera sits. Measured once from the bodywork. */
@@ -53,7 +66,7 @@ export class Vehicle {
   sync(dt: number) {
     const s = this.s; this.root.position.set(s.x, s.y, s.z); this.root.rotation.set(s.pitch, s.yaw, s.roll, 'YXZ');
     for (const w of this.wheels) { w.pivot.rotation.x = s.spin % (Math.PI * 2); if (w.front) w.pivot.rotation.y = damp(w.pivot.rotation.y, s.steer, 14, dt); }
-    if (this.gear) this.gear.visible = s.grounded || s.air < 1.5 || this.auto?.leg === 'final'; if (this.cone) { const k = this.driver || this.auto ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.cone.material.color.copy(this.flame.lerp(!this.nitro.on ? FIRE.normal : this.input.hyper ? FIRE.hyper : FIRE.boost, 1 - Math.exp(-7 * dt))); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * (this.input.hyper ? 14 : 6)) * (0.9 + Math.random() * 0.2)); }
+    if (this.pilot) this.pilot.visible = this.driver !== null; if (this.gear) this.gear.visible = s.grounded || s.air < 1.5 || this.auto?.leg === 'final'; if (this.cone) { const k = this.driver || this.auto ? this.flight.thrust : 0; this.cone.visible = k > 0.05; this.cone.material.color.copy(this.flame.lerp(!this.nitro.on ? FIRE.normal : this.input.hyper ? FIRE.hyper : FIRE.boost, 1 - Math.exp(-7 * dt))); this.cone.scale.set(0.75 + k * 0.25, 0.75 + k * 0.25, (0.6 + k * k * (this.input.hyper ? 14 : 6)) * (0.9 + Math.random() * 0.2)); }
     this.root.updateMatrixWorld(true);
   }
 }
@@ -121,7 +134,7 @@ export class VehicleSystem {
   private fly(v: Vehicle, dt: number) {
     const g = this.game, s = v.s, look = v.input.look, piloted = v.driver !== null && !v.dead; if (piloted) v.auto = null; if (!piloted && s.grounded && v.flight.speed < 0.1) return; if (v.dead && s.grounded) return;
     if (!piloted && !v.dead && v.burn <= 0 && v.health > 0 && (v.auto || !s.grounded)) {
-      v.auto ??= newHoming(); v.calm += dt; if (v.calm > 5) v.health = Math.min(v.spec.health, v.health + 26 * dt); const h = g.scenes.hull, hull = g.scenes.steady ? { x: h.x, z: h.z, r: h.r, under: hullBelow(0, h) } : null, col = g.world.collision;
+      if (!v.auto) { v.auto = newHoming(); this.game.audio.play('flyby', { at: v.root.position, range: 900, vol: 0.9 }); } v.calm += dt; if (v.calm > 5) v.health = Math.min(v.spec.health, v.health + 26 * dt); const h = g.scenes.hull, hull = g.scenes.steady ? { x: h.x, z: h.z, r: h.r, under: hullBelow(0, h) } : null, col = g.world.collision;
       for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n; i++) if (stepHoming(s, v.flight, v.auto, dt / n, (x, z) => g.world.below(x, z, s.y), CITY ? (x, z, pad) => col.top(x, z, pad) : undefined, hull).landed) { g.audio.play('skid', { at: v.root.position, vol: 0.6, range: 260 }); for (const side of [-1.6, 1.6]) g.fx.dust(new THREE.Vector3(s.x + Math.cos(s.yaw) * side, s.y + 0.2, s.z - Math.sin(s.yaw) * side)); }
       if (v.auto.leg === 'parked') v.auto = null; v.sync(dt); return;
     }
@@ -152,9 +165,9 @@ export class VehicleSystem {
     const g = this.game, L = this.list;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i]!, b = L[j]!, dx = b.s.x - a.s.x, dz = b.s.z - a.s.z;
-      if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(a.s.y - b.s.y) > 2.2 || (a.lane && b.lane) || (a.spec.air && !a.s.grounded) || (b.spec.air && !b.s.grounded)) continue;
+      const far = Math.max(7, (a.spec.length + b.spec.length) / 2 + 1); if (Math.abs(dx) > far || Math.abs(dz) > far || Math.abs(a.s.y - b.s.y) > 2.2 || (a.lane && b.lane) || (a.spec.air && !a.s.grounded) || (b.spec.air && !b.s.grounded)) continue;
       const ra = a.spec.width / 2, rb = b.spec.width / 2; let best = 0, nx = 0, nz = 0;
-      for (const oa of ends(a, ra)) for (const ob of ends(b, rb)) {
+      for (const oa of circles(a.spec, ra)) for (const ob of circles(b.spec, rb)) {
         const ex = b.s.x + Math.sin(b.s.yaw) * ob - a.s.x - Math.sin(a.s.yaw) * oa, ez = b.s.z + Math.cos(b.s.yaw) * ob - a.s.z - Math.cos(a.s.yaw) * oa, d = Math.hypot(ex, ez) || 0.01, pen = ra + rb - d;
         if (pen > best) { best = pen; nx = ex / d; nz = ez / d; }
       }
@@ -173,7 +186,7 @@ export class VehicleSystem {
   private traffic(dt: number) {
     if (THEIRS || (this.spawnT -= dt) > 0) return;
     this.spawnT = 0.3;
-    const g = this.game, cap = g.invaded ? 4 : 17;
+    const g = this.game, cap = g.invaded ? traffic.capAtWar : traffic.cap;
     if (this.list.filter(v => v.lane).length >= cap) return;
     const e = g.world.roads.edges[Math.floor(Math.random() * g.world.roads.edges.length)]!; // rejection-sample an edge near the player
     for (let k = 0, c = e; k < 40; k++, c = g.world.roads.edges[Math.floor(Math.random() * g.world.roads.edges.length)]!) {
@@ -181,22 +194,24 @@ export class VehicleSystem {
       const dist = Math.hypot(this.p.x - g.player.pos.x, this.p.z - g.player.pos.z);
       if (dist < 90 || dist > 330 || (dist < 200 && g.cameraSees(new THREE.Vector3(this.p.x, g.world.height(this.p.x, this.p.z) + 1, this.p.z)))) continue; if (onTrack(this.p.x, this.p.z)) continue;
       if (this.list.some(v => Math.hypot(v.s.x - this.p.x, v.s.z - this.p.z) < 16)) return;
-      const v = this.spawn(['coupe', 'suv', 'pickup', 'sport', 'coupe', 'suv', 'police'][Math.floor(Math.random() * 7)]!, this.p.x - this.p.dz * c.half * lane(c), this.p.z + this.p.dx * c.half * lane(c), Math.atan2(this.p.dx, this.p.dz));
+      const kind = KINDS[Math.floor(Math.random() * KINDS.length)]!; if (VEHICLES[kind]!.length > 6 && c.half < traffic.wide) return;
+      const v = this.spawn(kind, this.p.x - this.p.dz * c.half * lane(c), this.p.z + this.p.dx * c.half * lane(c), Math.atan2(this.p.dx, this.p.dz));
       v.owned = true; v.lane = { edge: c, from, d, speed: 8, cruise: (c.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1) }; return;
     }
   }
   private drive(v: Vehicle, dt: number) {
     const g = this.game, net = g.world.roads, L = v.lane!, sin = Math.sin(v.s.yaw), cos = Math.cos(v.s.yaw);
     let want = L.cruise * (L.edge.len - L.d < 16 ? 0.55 : 1);
-    const ahead = (x: number, z: number, w: number) => { const dx = x - v.s.x, dz = z - v.s.z, f = dx * sin + dz * cos; if (f > 0 && f < 7 + L.speed * 0.9 && Math.abs(dx * cos - dz * sin) < w) want = Math.min(want, Math.max(0, (f - 6.5) * 0.9)); };
-    for (const o of this.list) if (o !== v && Math.abs(o.s.x - v.s.x) < 26 && Math.abs(o.s.z - v.s.z) < 26 && Math.cos(o.s.yaw - v.s.yaw) > -0.5) ahead(o.s.x, o.s.z, 1.9);
-    for (const h of [g.player, g.partner]) if (!h.vehicle) ahead(h.pos.x, h.pos.z, 1.6);
+    const ahead = (x: number, z: number, w: number, gap: number) => { // the gap is from middle to middle
+      const dx = x - v.s.x, dz = z - v.s.z, f = dx * sin + dz * cos; if (f > 0 && f < gap + 0.5 + L.speed * 0.9 && Math.abs(dx * cos - dz * sin) < w) want = Math.min(want, Math.max(0, (f - gap) * 0.9)); };
+    for (const o of this.list) if (o !== v && Math.abs(o.s.x - v.s.x) < 26 && Math.abs(o.s.z - v.s.z) < 26 && Math.cos(o.s.yaw - v.s.yaw) > -0.5) ahead(o.s.x, o.s.z, 1.9, (v.spec.length + o.spec.length) / 2 + 2);
+    for (const h of [g.player, g.partner]) if (!h.vehicle) ahead(h.pos.x, h.pos.z, 1.6, v.spec.length / 2 + 4.2);
     const left = L.edge.len - L.d; // give way at junctions to anyone about to drive through
     if (left > 3 && left < 15) { const n = net.nodes[net.other(L.edge, L.from)]!; for (const o of this.list) if (o.driver && Math.hypot(o.s.vx, o.s.vz) > 1.5 && Math.cos(o.s.yaw - v.s.yaw) < 0.7 && [0.4, 1.2, 2].some(t => Math.hypot(o.s.x + o.s.vx * t - n.x, o.s.z + o.s.vz * t - n.z) < 9)) want = Math.min(want, (left - 3) * 0.6); }
     L.speed = damp(L.speed, want, want < L.speed ? 3.5 : 0.9, dt); L.d += L.speed * dt;
     if (L.d >= L.edge.len) {
       const node = net.other(L.edge, L.from);
-      L.d -= L.edge.len; L.edge = net.onward(L.edge, node); L.from = node; L.cruise = (L.edge.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1);
+      L.d -= L.edge.len; L.edge = net.onward(L.edge, node, v.spec.length > 6 ? traffic.wide : 0); L.from = node; L.cruise = (L.edge.urban ? 10 : 17) * (0.85 + Math.random() * 0.3) * (g.invaded ? 1.7 : 1);
     }
     net.sample(L.edge, L.from, L.d, this.p);
     const tx = this.p.x - this.p.dz * L.edge.half * lane(L.edge), tz = this.p.z + this.p.dx * L.edge.half * lane(L.edge), ox = v.s.x, oz = v.s.z;
@@ -210,4 +225,3 @@ const lane = (e: RoadEdge) => (e.oneway ? 0 : 0.5);
 const FIRE = { normal: new THREE.Color(1.7, 0.015, 0.015), boost: new THREE.Color(0.1, 2.6, 3.2), hyper: new THREE.Color(2.2, 2.2, 2.2) };
 const CONE = new THREE.ConeGeometry(0.4, 1, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), CONE_SKIN = new THREE.MeshBasicMaterial({ color: FIRE.normal, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const CHARRED = new THREE.MeshStandardMaterial({ color: 0x1c1a19, roughness: 1 });
-const ends = (v: Vehicle, r: number) => (v.spec.bike ? [0] : [-(v.spec.length / 2 - r), 0, v.spec.length / 2 - r]);

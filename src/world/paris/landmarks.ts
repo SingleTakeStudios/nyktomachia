@@ -5,25 +5,19 @@ import { SKIN } from '../realcity/buildings.ts';
 import { Mason, put, turn, type Plot } from '../realcity/mason.ts';
 import { raiseSpans } from '../realcity/spans.ts';
 
-const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, IRON = [122, 92, 66], RUST = [104, 78, 58], CREAM = [226, 214, 188], PALE = [236, 230, 216], ZINC = [116, 128, 138], LEAD = [98, 108, 116], GOLD = [232, 184, 62], BRONZE = [74, 112, 100], DARK = [46, 46, 52], RED = [168, 40, 44], WICKER = [196, 150, 92], GLASS = [168, 196, 206], ROSE = [206, 160, 140];
+const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, CREAM = [226, 214, 188], PALE = [236, 230, 216], ZINC = [116, 128, 138], LEAD = [98, 108, 116], GOLD = [232, 184, 62], BRONZE = [74, 112, 100], DARK = [46, 46, 52], RED = [168, 40, 44], WICKER = [196, 150, 92], GLASS = [168, 196, 206], ROSE = [206, 160, 140];
 
 /** What no map can draw in Paris: the tower, the arch, the dome of gold, two square towers on an island, a pyramid of glass, a white church on a hill, and small round tables. */
 export function raiseParis(col: CollisionWorld, material: THREE.Material, _props: PropSpot[]): THREE.Group {
   const m = new Mason(col), at = (x: number, z: number, yaw = 0) => turn(x, z, yaw, col.ground(x, z)); raiseSpans(m, col, [206, 196, 176]);
-  tower(m, at(-1871, 189, 0.79)); arch(m, at(-1834, -1535, 0.44)); needle(m, at(88, -612, 0.46)); column(m, at(697, -834)); dome(m, at(-547, 549, 1.57)); island(m, at(2191, 786, 0.42)); pantheon(m, at(1913, 1535, 2.86)); palace(m, col); montparnasse(m, at(142, 1992, 0.9)); martyrs(m, turn(1694, -2970, 1.45, 0)); mill(m, at(1000, -2400, 0.4));
+  feet(m, at(...EIFFEL), col); arch(m, at(-1834, -1535, 0.44)); needle(m, at(88, -612, 0.46)); column(m, at(697, -834)); dome(m, at(-547, 549, 1.57)); island(m, at(2191, 786, 0.42)); pantheon(m, at(1913, 1535, 2.86)); palace(m, col); montparnasse(m, at(142, 1992, 0.9)); martyrs(m, turn(1694, -2970, 1.45, 0)); mill(m, at(1000, -2400, 0.4));
   for (const [x, z, yaw] of [[2142, 70, 0.4], [931, 694, 1], [95, -520, 0.3], [1210, 345, 0.4], [-1380, 520, 0.7], [1645, -46, 0.4]] as const) bistro(m, at(x + 3.4, z + 2.4, yaw)); for (const [x, z, yaw] of [[34, -552, 0.4], [2166, 84, 0.2], [905, 676, 1.2], [887, -1200, 0]] as const) metro(m, at(x, z, yaw));
   return m.finish(material);
 }
-/** Seven thousand tons of iron that were meant to stand for twenty years. Drawn along its diagonals: four legs, three floors, and a great deal of air. */
-function tower(m: Mason, o: Plot) {
-  const R = (y: number) => 78 * Math.exp(-y / 78) + 6 * (1 - y / 330), W = (y: number) => Math.max(1.6, 15 * Math.exp(-y / 105)); // how far from the middle, and how thick, a leg is at a height
-  for (let q = 0; q < 4; q++) { const e = turn(o.x, o.z, Math.atan2(o.s, o.c) + (q * Math.PI) / 2, o.y), H = [0, 14, 28, 42, 57, 72, 86, 100, 115, 132, 150, 170, 192, 216, 244, 276]; m.paint(PALE); m.block(e, R(0), 0, -3, 24, 6, 24, true, P); m.paint(IRON);
-    for (let i = 0; i + 1 < H.length; i++) { const y0 = H[i]!, y1 = H[i + 1]!, r0 = R(y0), r1 = R(y1), w0 = W(y0) / 2, w1 = W(y1) / 2, T = Math.max(0.55, 1.9 - y0 / 130); for (const s of [-1, 1]) for (const k of [-1, 1]) m.slab(e, r0 + k * w0, y0 + 3 * +(i === 0), r1 + k * w1, y1, s * (w0 + w1) / 2, T, T, P); m.paint(RUST);
-      for (const s of [-1, 1]) { m.slab(e, r0 - w0, y0 + 1, r1 + w1, y1, s * (w0 + w1) / 2, 0.35, T * 0.6, P); m.slab(e, r0 + w0, y0 + 1, r1 - w1, y1, s * (w0 + w1) / 2, 0.35, T * 0.6, P); m.block(e, r1, s * w1, y1 - T, w1 * 2, T * 0.8, 0.4, false, P); } m.block(e, r1 + w1, 0, y1 - T, 0.4, T * 0.8, w1 * 2, false, P); m.block(e, r1 - w1, 0, y1 - T, 0.4, T * 0.8, w1 * 2, false, P); m.paint(IRON); } }
-  const f = turn(o.x, o.z, Math.atan2(o.s, o.c) + Math.PI / 4, o.y); for (const [y, half, h] of [[55, 36, 5.6], [113, 20, 5], [274, 8.6, 6]] as const) { m.paint(RUST); m.block(f, 0, 0, y, half * 2, 1.4, half * 2, false, P); for (const s of [-1, 1]) { m.paint(IRON); m.block(f, s * half, 0, y, 1, h, half * 2, false, P); m.block(f, 0, s * half, y, half * 2, h, 1, false, P); m.paint(GOLD); m.block(f, s * (half + 0.55), 0, y + h * 0.35, 0.1, h * 0.25, half * 1.94, false, P); m.block(f, 0, s * (half + 0.55), y + h * 0.35, half * 1.94, h * 0.25, 0.1, false, P); } }
-  m.paint(IRON); for (let q = 0; q < 4; q++) { const e = turn(o.x, o.z, Math.atan2(o.s, o.c) + Math.PI / 4 + (q * Math.PI) / 2, o.y); for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI, b = ((i + 1) / 18) * Math.PI, side = turn(...put(e, 46, 0), Math.atan2(e.s, e.c) + Math.PI / 2, o.y); m.slab(side, Math.cos(a) * 37, 14 + Math.sin(a) * 38, Math.cos(b) * 37, 14 + Math.sin(b) * 38, 6, 1, 1.6, P); } }
-  m.block(o, 0, 0, 280, 9, 5, 9, false, G); m.paint(IRON); m.cone(o, 0, 0, 285, 4.4, 1.6, 9, P); m.drum(o, 0, 0, 294, 1.1, 0.3, 36, P);
-}
+/** Where the Eiffel Tower stands, and how it is turned. */
+export const EIFFEL = [-1871, 189, 0.79 + Math.PI / 4] as const;
+/** The four feet of seven thousand tons of iron that were meant to stand for twenty years. The iron is a model (monuments.ts). */
+function feet(m: Mason, o: Plot, col: CollisionWorld) { m.paint(PALE); for (const a of [-52, 52]) for (const b of [-52, 52]) { m.block(o, a, b, -3, 27, 4.2, 27, true, P); const [x, z] = put(o, a, b); col.addBox(x, z, 20, 20, -Math.atan2(o.s, o.c), o.y, o.y + 16); } }
 /** Twelve avenues meet here, and nobody gives way in any of them. */
 function arch(m: Mason, o: Plot) {
   m.paint(PALE); for (const a of [-1, 1]) for (const b of [-1, 1]) m.block(o, a * 15, b * 7.6, -1, 15, 30, 7, true, ST); for (const b of [-1, 1]) m.arch({ ...o, x: o.x - o.s * b * 7.6, z: o.z + o.c * b * 7.6 }, 0, 15, 21.6, 30, 7, 14, P); m.block(o, 0, 0, 29, 45, 13, 22.2, false, ST); m.block(o, 0, 0, 36, 47, 1.6, 24, false, P); m.block(o, 0, 0, 42, 42, 6, 19.6, false, P); m.paint(CREAM); for (const a of [-1, 1]) for (const b of [-1, 1]) m.block(o, a * 15, b * 11.4, 5, 8, 11, 1, false, P);

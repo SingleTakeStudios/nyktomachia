@@ -4,12 +4,12 @@ import type { CollisionWorld } from '../collision.ts';
 import { SKIN } from '../realcity/buildings.ts';
 import { Mason, put, turn, type Plot } from '../realcity/mason.ts';
 
-const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, OCHRE = [226, 186, 110], SAND = [214, 190, 148], PALE = [236, 230, 216], RED = [186, 46, 40], DARK = [44, 46, 52], LEAD = [98, 108, 116], CRANE = [232, 128, 40], BLUE = [70, 120, 170], WHITE = [244, 244, 240], IRON = [58, 60, 62], ORANGE = [238, 150, 60], CLAY = [150, 72, 44];
+const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, OCHRE = [226, 186, 110], SAND = [214, 190, 148], PALE = [236, 230, 216], RED = [186, 46, 40], DARK = [44, 46, 52], LEAD = [98, 108, 116], CRANE = [232, 128, 40], BLUE = [70, 120, 170], WHITE = [244, 244, 240], IRON = [58, 60, 62], CLAY = [150, 72, 44];
 
-/** What no map can draw in Cape Town: the castle that is a star, the red clock, the gun that says when it is noon, the cranes, and some birds that were never bothered. */
+/** What no map can draw in Cape Town: the castle that is a star, the red clock, the gun that says when it is noon, the cranes. */
 export function raiseCapetown(col: CollisionWorld, material: THREE.Material, _props: PropSpot[]): THREE.Group {
   const m = new Mason(col), at = (x: number, z: number, yaw = 0) => turn(x, z, yaw, col.ground(x, z)); castle(m, at(889, -235, 0.32)); clock(m, at(384, -2387, 0.6)); hall(m, at(556, -302, 0.77)); guns(m, at(-597, -1436, 0.9)); cableway(m, col); for (const [x, z, yaw] of [[760, -1960, -0.78], [860, -1860, -0.78], [1560, -1330, -0.78], [1650, -1240, -0.78]] as const) crane(m, at(x, z, yaw));
-  for (let i = 0; i < 14; i++) penguin(m, at(470 + (i % 5) * 1.3 + Math.sin(i) * 0.5, -2152 - Math.floor(i / 5) * 1.5, i * 0.9), 0.62 + (i % 3) * 0.05); const g = m.finish(material); g.add(mountain(col)); return g;
+  const g = m.finish(material); g.add(mountain(col)); return g;
 }
 /** The edge of the table: where the rock breaks off towards the city. */
 export const EDGE_Z = (x: number) => 3190 + 70 * Math.sin(x / 210) + 45 * Math.sin(x / 83 + 1) + Math.max(0, Math.abs(x + 180) - 1150) ** 1.35 * 0.35;
@@ -32,4 +32,3 @@ function crane(m: Mason, o: Plot) { m.paint(CRANE); for (const a of [-13, 13]) f
 /** A thread up to the edge of the table. The mountain itself comes from the heights. */
 function cableway(m: Mason, col: CollisionWorld) { const a = [-1370, 2280] as const, b = [-1290, EDGE_Z(-1290) + 60] as const, y0 = col.ground(...a) + 10, yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), o = turn(a[0], a[1], yaw, 0), L = Math.hypot(b[0] - a[0], b[1] - a[1]), y1 = MESA + 10; m.paint(PALE); m.block(turn(a[0], a[1], yaw, col.ground(...a)), 0, 0, -3, 26, 15, 18, true, G); m.paint(DARK); for (const s of [-2.5, 2.5]) m.slab(o, 0, y0, L, y1, s, 0.12, 0.12, P); m.paint([210, 60, 50]); const k = 0.36, e = turn(...put(o, L * k, 2.5), yaw, y0 + (y1 - y0) * k); m.drum(e, 0, 0, -4.4, 2.6, 2.6, 2.6, G); m.drum(e, 0, 0, -1.8, 2.6, 0.4, 0.6, P); }
 /** They had never seen the point of flying. */
-function penguin(m: Mason, o: Plot, h: number) { m.paint(DARK); m.drum(o, 0, 0, 0.04, h * 0.2, h * 0.24, h * 0.35, P); m.drum(o, 0, 0, 0.04 + h * 0.35, h * 0.24, h * 0.15, h * 0.35, P); m.drum(o, 0, 0, 0.04 + h * 0.7, h * 0.15, h * 0.06, h * 0.2, P); m.paint(WHITE); m.block(o, h * 0.2, 0, 0.1, h * 0.1, h * 0.56, h * 0.26, false, P); m.paint(ORANGE); m.block(o, h * 0.2, 0, h * 0.76, h * 0.18, h * 0.05, h * 0.05, false, P); for (const s of [-1, 1]) m.block(o, h * 0.1, s * h * 0.1, 0, h * 0.2, 0.04, h * 0.1, false, P); m.paint(DARK); for (const s of [-1, 1]) m.block(o, 0, s * h * 0.25, h * 0.25, h * 0.14, h * 0.38, h * 0.04, false, P); }

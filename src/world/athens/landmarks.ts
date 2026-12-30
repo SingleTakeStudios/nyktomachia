@@ -30,6 +30,7 @@ export function raiseAthens(col: CollisionWorld, material: THREE.Material, props
   { const o = on(places.arch), w = 13.5; o.c = Math.cos(1.3); o.s = Math.sin(1.3); for (const s of [-1, 1]) m.block(o, s * (w / 2 - 1.9), 0, 0, 3.8, 8, 2.3, true); m.block(o, 0, 0, 6.6, w, 1.6, 2.3); for (const a of [-5.6, -2.2, 2.2, 5.6]) m.column(o, a, 0, 8.2, 0.36, 5.6); m.block(o, 0, 0, 14, w, 0.9, 2.2); m.gable(turn(o.x, o.z, 1.3 + Math.PI / 2, o.y), 0, 14.9, 5, 1.9, 1.6); }
   { const o = on(places.philopappos); m.block(o, 0, 0, -0.5, 10, 3.6, 3.4, true); m.block(o, -1.2, 0, 3.1, 7.4, 6.6, 1.9, true); for (const a of [-4.4, -1.4, 1.8]) m.column(o, a, 1.2, 3.1, 0.3, 5.2); m.block(o, -1.2, 0.2, 9.7, 7.6, 0.8, 2.6); }
   { const p = frame(places.parliament), o = turn(p.x, p.z, Math.atan2(p.uz, p.ux), col.height(p.x, p.z)); for (const s of [-1, 1]) { const [x, z] = put(o, s * 0, s * 0); if (s > 0) { const w = turn(x - 47, z + 4, 1.32, col.height(x - 50, z + 4)); for (let j = 0; j < 10; j++) m.column(w, (j - 4.5) * 2.7, 0, 0.6, 0.45, 7.4); m.block(w, 0, 0, 0, 28, 0.6, 3.4); m.block(w, 0, -0.4, 8.2, 28, 1.4, 3); } } }
-  { const [x, z] = places.points.chapel as [number, number], y = col.height(x, z); props.push({ kind: 'church', x, z, yaw: 0.5, scale: 1 }); col.addBox(x, z, 9.4, 14.4, 0.5, y - 3, y + 8); }
+  { const [x, z] = places.points.chapel as [number, number], y = col.height(x, z); for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i]!.x - x, props[i]!.z - z) < 11) props.splice(i, 1); // no pine through its roof
+    props.push({ kind: 'church_brick', x, z, yaw: 0.5, scale: 1 }); col.addBox(x, z, 7.4, 14.4, 0.5, y - 3, y + 8); }
   return m.finish(material);
 }

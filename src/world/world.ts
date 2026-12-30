@@ -2,7 +2,7 @@ import { QualityLevel } from '../core/enums.ts';
 import * as THREE from 'three';
 import { leafLight, wind, type Assets } from '../core/assets.ts';
 import { rampHeight } from './shanghai/layout.ts';
-import { CITY, DUBAI, ISTANBUL, MOSCOW, MUMBAI, SHANGHAI, SNOWY } from '../config.ts';
+import { CITY, DUBAI, ISTANBUL, MOSCOW, RIO, MUMBAI, SHANGHAI, SNOWY, ANTARCTICA, THEIRS } from '../config.ts';
 import { RealCity } from './realcity/city.ts';
 import { horizon } from './realcity/horizon.ts';
 import { cityMap } from './realcity/map.ts';
@@ -15,6 +15,8 @@ import { buildHarbour } from './ferry.ts';
 import { Ocean } from './ocean.ts';
 import { RoadNetwork } from './roads.ts';
 import { Scatter, createGrass } from './scatter.ts';
+import { Boats } from './boats.ts';
+import { clutter } from './clutter.ts';
 import { Sky } from './sky.ts';
 import { Snowfall, frost } from './snow.ts';
 import { Terrain } from './terrain.ts';
@@ -22,6 +24,8 @@ import { bridges, spanHeight } from './realcity/spans.ts';
 import { bridgeHeight } from './istanbul/bridges.ts';
 import { Lamps } from './istanbul/lamps.ts';
 import { GreatClock } from './moscow/clock.ts';
+import { monument } from './monuments.ts';
+import { ropeway } from './rio/ropeway.ts';
 import { Rainfall } from './mumbai/rain.ts';
 import { Mist } from './mist.ts';
 import { sampleHeight, type WorldData } from './worldgen.ts';
@@ -32,7 +36,7 @@ export const QUALITY: Record<QualityLevel, Quality> = {
   medium: { shadow: 2048, density: 0.8, grass: 14000, pixelRatio: 1, bloom: true, city: 2600, balconies: 110 },
   high: { shadow: 3072, density: 1.1, grass: 34000, pixelRatio: 1.5, bloom: true, city: 4200, balconies: 170 },
 };
-const FOOTPRINT: Record<string, [number, number, number]> = { depot: [34, 20, 8], barn: [12, 18, 8], bunker: [16, 12, 4.4] };
+const FOOTPRINT: Record<string, [number, number, number]> = { depot: [34.2, 20, 7.4], barn: [12, 18, 8], bunker: [9.6, 16.4, 4.6] };
 
 /** Owns everything static: terrain, sea, sky, towns, vegetation, landmarks and their collision. */
 export class World {
@@ -46,7 +50,7 @@ export class World {
   /** Only in Moscow. */ readonly clock: GreatClock | null = null;
   /** Only in Serres and Moscow. */ readonly snow: Snowfall | null = null;
   /** Only in Mumbai. */ readonly rain: Rainfall | null = null;
-  private readonly clouds: CloudLayer;
+  private readonly clouds: CloudLayer; private readonly boats: Boats | null = null;
   private light = new THREE.Color(); /** The light that flakes and leaves catch. */ get glow() { return this.light; }
 
   constructor(scene: THREE.Scene, assets: Assets, data: WorldData, q: Quality) {
@@ -56,22 +60,25 @@ export class World {
     this.ocean = new Ocean(this.terrain.heightTex, this.sky);
     this.city = data.city ? new RealCity(this.collision, data.city, q.city, q.balconies) : new City(this.collision);
     if (CITY) this.roads.shut((x, z) => !!this.collision.resolve({ x, y: this.height(x, z) + 0.5, z }, 0.9, 1));
-    this.scatter = new Scatter(assets, data, this.collision, this.city.props, q.density);
+    this.city.props.push(...clutter(this.roads, this.collision, this.city.props)); this.scatter = new Scatter(assets, data, this.collision, this.city.props, q.density);
     scene.add(this.terrain.group, this.ocean.mesh, this.city.group, this.scatter.group);
     if (q.grass) { this.grass = createGrass(this.terrain.heightTex, this.terrain.roadTex, q.grass, this.terrain.groundTex); scene.add(this.grass.mesh); }
     if (CITY) { this.ocean.mesh.visible = !!cityMap().shore; const far = horizon((x, z) => this.height(x, z)); this.land.push(far); scene.add(far); } else { this.harbour = buildHarbour(this.collision); scene.add(this.harbour.group); }
     const strip = airstrip((x, z) => this.height(x, z)); this.land.push(strip); scene.add(strip); this.land.push(this.terrain.group, this.city.group, this.scatter.group);
+    if (!ANTARCTICA && !THEIRS) { this.boats = new Boats(assets, this.collision); scene.add(this.boats.group); this.land.push(this.boats.group); }
     if (ISTANBUL) { this.lamps = new Lamps(this.collision); scene.add(this.lamps.group); }
-    if (MOSCOW) { this.clock = new GreatClock(this.collision); scene.add(this.clock.group); }
+    if (MOSCOW) { this.clock = new GreatClock(this.collision, assets); scene.add(this.clock.group); }
+    if (RIO) scene.add(ropeway(assets, this.collision));
+    const tower = monument(assets, this.collision); if (tower) { scene.add(tower); this.land.push(tower); }
     if (MUMBAI) { this.rain = new Rainfall(q.density); scene.add(this.rain.lines); }
     if (SNOWY) { this.snow = new Snowfall(q.density); scene.add(this.snow.points); }
     for (const s of SITES) if (s.model) {
       const m = assets.model(s.model), y = this.height(s.x, s.z);
       m.position.set(s.x, y, s.z); m.rotation.y = s.yaw; scene.add(m); this.land.push(m);
       const f = FOOTPRINT[s.model];
-      if (s.model === 'hangar') { for (const [x, z, w, d, h] of [[-10.6, 0, 1.2, 20, 5], [10.6, 0, 1.2, 20, 5], [0, -9.8, 21, 0.8, 8], [18, -4, 5.2, 5.2, 14]] as const) this.collision.addBox(s.x + x * Math.cos(s.yaw) + z * Math.sin(s.yaw), s.z - x * Math.sin(s.yaw) + z * Math.cos(s.yaw), w, d, s.yaw, y - 1, y + h); continue; }
+      if (s.model === 'hangar') { for (const [x, z, w, d, h] of [[-11.4, 0, 0.8, 21, 7], [11.4, 0, 0.8, 21, 7], [0, -10.2, 23, 0.8, 9], [12.5, 10.2, 4.4, 0.8, 7], [18, -4, 5.2, 5.2, 14]] as const) this.collision.addBox(s.x + x * Math.cos(s.yaw) + z * Math.sin(s.yaw), s.z - x * Math.sin(s.yaw) + z * Math.cos(s.yaw), w, d, s.yaw, y - 1, y + h); continue; }
       if (f) this.collision.addBox(s.x, s.z, f[0], f[1], s.yaw, y - 3, y + f[2]);
-      else if (s.model === 'observatory') { this.collision.addCircle(s.x, s.z, 13, y + 19); this.collision.addBox(s.x + 15, s.z - 4, 22, 12, 0, y - 3, y + 5); }
+      else if (s.model === 'observatory') { this.collision.addCircle(s.x, s.z, 11.4, y + 24); this.collision.addBox(s.x + 17, s.z - 4, 18, 12, 0, y - 3, y + 5); }
       else this.collision.addCircle(s.x, s.z, 4.6, y + 24);
     }
   }
@@ -92,7 +99,7 @@ export class World {
   blackout(on: boolean) { this.city.power.value = on ? 0.16 : 1; this.terrain.power.value = on ? 0.06 : 1; this.scatter.lamps(!on); }
   update(dt: number, cam: THREE.Vector3, focus: THREE.Vector3) {
     wind.value += dt; this.sky.altitude = this.sky.space ? 0 : cam.y; this.sky.update(dt, focus); this.clouds.update(cam, !this.sky.space && !this.sky.indoors);
-    this.terrain.update(cam); this.ocean.update(dt, cam, this.sky, this.collision.sea); this.scatter.update(cam); if (this.city instanceof RealCity) this.city.update(cam);
+    this.terrain.update(cam); this.ocean.update(dt, cam, this.sky, this.collision.sea); this.scatter.update(cam); this.boats?.update(dt, cam); if (this.city instanceof RealCity) this.city.update(cam);
     this.city.night.value = this.terrain.night.value = this.sky.night;
     this.light.copy(this.sky.sun.color).multiplyScalar(this.sky.sun.intensity * 0.22 * Math.max(this.sky.sunDir.y + 0.25, 0.2)).add(new THREE.Color().copy(this.sky.hemi.color).multiplyScalar(this.sky.hemi.intensity * 0.3));
     this.mist?.update(dt, ISTANBUL && !!this.deck); this.lamps?.update(dt); this.clock?.update(dt);

@@ -12,7 +12,8 @@
     "stealth": 40,
     "athens": 65.45,
     "radio_rebetiko": 51.43,
-    "carnival": 32
+    "carnival": 32,
+    "boss": 123.43
   },
   "stations": [
     { "song": "", "name": "Radio Meltemi" },

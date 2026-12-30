@@ -12,11 +12,16 @@ const TILE = 80, NEAR_MAX = 700;
 interface Kind { range: number; max: number; shadow: boolean; trunk: number; /** Has a flat version for the distance. */ lod?: boolean }
 const KINDS: Record<string, Kind> = {
   palm: { range: 1000, max: 5000, shadow: true, trunk: 0.25, lod: true }, pine: { range: 1100, max: 9000, shadow: true, trunk: 0.3, lod: true }, broadleaf: { range: 1000, max: 7000, shadow: true, trunk: 0.35, lod: true }, olive: { range: 1000, max: 7000, shadow: true, trunk: 0.38, lod: true },
-  bush: { range: 260, max: 1800, shadow: false, trunk: 0, lod: true }, rock: { range: 320, max: 900, shadow: true, trunk: 0.9 }, streetlight: { range: 420, max: 900, shadow: false, trunk: 0 },
+  bush: { range: 260, max: 1800, shadow: false, trunk: 0, lod: true }, bush2: { range: 260, max: 1800, shadow: false, trunk: 0, lod: true }, rock: { range: 320, max: 900, shadow: true, trunk: 0.9 }, rock2: { range: 320, max: 900, shadow: true, trunk: 0.9 }, rock3: { range: 320, max: 900, shadow: true, trunk: 0.8 }, streetlight: { range: 420, max: 900, shadow: false, trunk: 0 },
+  bin: { range: 130, max: 160, shadow: true, trunk: 0 }, hydrant: { range: 110, max: 120, shadow: true, trunk: 0 }, trashbag: { range: 110, max: 200, shadow: true, trunk: 0 }, trashbag2: { range: 110, max: 200, shadow: true, trunk: 0 }, crate: { range: 110, max: 160, shadow: true, trunk: 0 }, barrel: { range: 130, max: 80, shadow: true, trunk: 0 }, block: { range: 160, max: 40, shadow: true, trunk: 0 }, plastic_barrier: { range: 160, max: 40, shadow: true, trunk: 0 }, cone: { range: 110, max: 120, shadow: true, trunk: 0 },
+  goal: { range: 350, max: 12, shadow: true, trunk: 0 }, bench: { range: 140, max: 90, shadow: true, trunk: 0 }, shelter: { range: 300, max: 40, shadow: true, trunk: 0 }, stall: { range: 180, max: 50, shadow: true, trunk: 0 }, kiosk: { range: 350, max: 30, shadow: true, trunk: 0 }, parasol: { range: 500, max: 60, shadow: true, trunk: 0 }, parasol2: { range: 500, max: 60, shadow: true, trunk: 0 }, cablecar: { range: 900, max: 4, shadow: true, trunk: 0 },
   house_a: { range: 1500, max: 160, shadow: true, trunk: 0 }, house_b: { range: 1500, max: 160, shadow: true, trunk: 0 }, house_c: { range: 1500, max: 160, shadow: true, trunk: 0 },
+  house_d: { range: 1500, max: 160, shadow: true, trunk: 0 }, house_e: { range: 1500, max: 160, shadow: true, trunk: 0 }, house_f: { range: 1500, max: 160, shadow: true, trunk: 0 },
   barn: { range: 2500, max: 12, shadow: true, trunk: 0 }, windmill: { range: 2500, max: 24, shadow: true, trunk: 0 },
-  church: { range: 2200, max: 60, shadow: true, trunk: 0 }, cypress: { range: 1000, max: 3600, shadow: true, trunk: 0.3, lod: true },
+  church: { range: 2200, max: 60, shadow: true, trunk: 0 }, church_brick: { range: 2200, max: 4, shadow: true, trunk: 0 }, cypress: { range: 1000, max: 3600, shadow: true, trunk: 0.3, lod: true },
 };
+/** Kinds with more than one shape. */
+const SHAPES: Record<string, readonly string[]> = { bush: ['bush', 'bush2'], rock: ['rock', 'rock2', 'rock3'] };
 const DEAD_LAMP = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6 });
 interface Item { x: number; y: number; z: number; yaw: number; s: number }
 interface Tile { items: Map<string, Item[]>; col: Circle[] }
@@ -34,7 +39,7 @@ export class Scatter {
     this.world = world; this.col = col; this.density = density;
     for (const p of props) { const k = `${Math.floor(p.x / TILE)},${Math.floor(p.z / TILE)}`; const l = this.placed.get(k); if (l) l.push(p); else this.placed.set(k, [p]); }
     this.near = 60 + 65 * density;
-    for (const [kind, k] of Object.entries(KINDS)) for (const name of k.lod ? [kind, `${kind}_far`] : [kind]) {
+    for (const [kind, k] of Object.entries(KINDS)) if (assets.has(kind)) for (const name of k.lod ? [kind, `${kind}_far`] : [kind]) {
       this.meshes.set(name, assets.parts(name).map(part => {
         const m = new THREE.InstancedMesh(part.geometry, part.material, k.lod && name === kind ? NEAR_MAX : k.max);
         m.count = 0; m.frustumCulled = false; m.castShadow = k.shadow && !name.endsWith('_far'); m.receiveShadow = true;
@@ -52,8 +57,8 @@ export class Scatter {
     let t = this.tiles.get(key);
     if (t) return t;
     t = { items: new Map(), col: [] };
-    const add = (kind: string, x: number, z: number, yaw: number, s: number, solid: boolean) => {
-      const y = this.col.ground(x, z), l = t!.items.get(kind) ?? [];
+    const add = (what: string, x: number, z: number, yaw: number, s: number, solid: boolean) => {
+      const shapes = SHAPES[what], kind = shapes ? shapes[Math.floor(Math.abs(yaw) * 100) % shapes.length]! : what, y = this.col.ground(x, z), l = t!.items.get(kind) ?? [];
       l.push({ x, y, z, yaw, s }); t!.items.set(kind, l);
       const tr = KINDS[kind]!.trunk;
       if (solid && tr) t!.col.push(this.col.addCircle(x, z, tr * s, y + 6 * s));
@@ -95,7 +100,7 @@ export class Scatter {
         if (d > k.range) continue;
         for (const it of items) {
           const di = Math.hypot(it.x - cam.x, it.z - cam.z); if (di > k.range) continue;
-          let name = kind; if (k.lod && (Math.hypot(di, cam.y - it.y) > this.near * (kind === 'bush' ? 0.6 : 1) || (counts[kind] ?? 0) >= NEAR_MAX)) name = `${kind}_far`; const c = counts[name] ?? 0; if (c >= k.max) continue;
+          let name = kind; if (k.lod && (Math.hypot(di, cam.y - it.y) > this.near * (kind.startsWith('bush') ? 0.6 : 1) || (counts[kind] ?? 0) >= NEAR_MAX)) name = `${kind}_far`; const c = counts[name] ?? 0; if (c >= k.max) continue;
           const s = it.s * Math.min(1, (k.range - di) / 60); // grow in at the edge instead of popping
           m.compose(p.set(it.x, it.y - 0.1, it.z), q.setFromAxisAngle(up, it.yaw), sc.setScalar(s));
           for (const mesh of this.meshes.get(name)!) mesh.setMatrixAt(c, m);

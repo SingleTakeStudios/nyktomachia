@@ -25,3 +25,8 @@ test('Athens: customers wait in the street, not inside a house', () => {
 test('Athens: the route prefers real streets to footpaths', () => {
   for (const [a, b] of [[[143, 113], [200, -1200]], [[-767, 1478], [123, 58]], [[-450, -930], [1300, 900]]] as const) { const r = roads.route(a[0], a[1], b[0], b[1]); let walk = 0; assert.ok(r.length > 20); for (let i = 2; i < r.length - 1; i++) { const q = roads.nearestPoint((r[i]![0] + r[i - 1]![0]) / 2, (r[i]![1] + r[i - 1]![1]) / 2); if (q.edge.walk) walk++; } assert.ok(walk < 3, `${walk} stretches on foot`); }
 });
+test('Athens: Heleny\'s parcel can be fetched and delivered, and has a voice in both languages', async () => {
+  const { ERRANDS } = await import('../../src/story/errands.ts'), lines = JSON.parse(readFileSync(new URL('../../src/story/lines.json', import.meta.url), 'utf8')) as Record<string, [string, string]>, e = ERRANDS.find(q => q.id === 'heleny')!;
+  for (const [x, z] of [e.from, e.to]) { assert.ok(!walls.indoors(x, z)); assert.ok(roads.nearestPoint(x, z).dist < 30, `${x}, ${z} is far from a street`); } assert.ok(roads.route(...e.from, ...e.to).length > 5);
+  for (const l of [e.call, ...e.start, e.ambush.line, e.who.hello!, e.who.line, ...e.end]) assert.ok(lines[l], l); assert.equal(lines[e.who.line]![1], 'Now I can stream in 4K!');
+});

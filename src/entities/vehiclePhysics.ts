@@ -11,6 +11,8 @@ export interface VehicleSpec {
 }
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean; /** Asks for nitro; `stepNitro` decides whether there is any. */ nitro?: boolean; /** The jet's second nitro. */ hyper?: boolean; /** Where a pilot is looking, in world angles. */ look?: { yaw: number; pitch: number } }
 export interface VehicleState { x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number; pitch: number; roll: number; steer: number; grounded: boolean; air: number; slip: number; spin: number }
+/** Where the circles that stand for a vehicle are, along its length: three for a car, more for a bus, so that there is no gap between them. */
+export function circles(spec: VehicleSpec, r: number): number[] { if (spec.bike) return [0]; const reach = spec.length / 2 - r, n = Math.max(3, Math.ceil(reach / r) + 1); return Array.from({ length: n }, (_, i) => -reach + (2 * reach * i) / (n - 1)); }
 export const newVehicleState = (x: number, y: number, z: number, yaw: number): VehicleState => ({ x, y, z, yaw, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, steer: 0, grounded: true, air: 0, slip: 0, spin: 0 });
 
 /** Super speed: the same in anything, how much stronger the engine gets, and how many seconds a full tank lasts and takes to refill. */
@@ -62,10 +64,10 @@ export function stepVehicle(s: VehicleState, spec: VehicleSpec, input: DriveInpu
 
   s.x += s.vx * dt; s.z += s.vz * dt; s.spin += (f / spec.wheelRadius) * dt;
 
-  // Body collision: three circles along the length.
-  const r = spec.width / 2 + 0.05, reach = spec.length / 2 - r;
-  for (const o of spec.bike ? [0] : [-reach, 0, reach]) {
-    const p = { x: s.x + Math.sin(s.yaw) * o, y: s.y + 0.4, z: s.z + Math.cos(s.yaw) * o }, ox = p.x, oz = p.z, hit = world.resolve(p, r, spec.height - 0.4);
+  // Body collision: circles along the length.
+  const r = spec.width / 2 + 0.05;
+  for (const o of circles(spec, r)) {
+    const p = { x: s.x + Math.sin(s.yaw) * o, y: s.y + 0.4, z: s.z + Math.cos(s.yaw) * o }, up = world.height(p.x, p.z) - s.y; if (up > 0 && up < 1.2) p.y += up; /* the nose of a long one is higher up the slope */ const ox = p.x, oz = p.z, hit = world.resolve(p, r, spec.height - 0.4);
     if (!hit) continue;
     s.x += p.x - ox; s.z += p.z - oz;
     const vn = s.vx * hit.nx + s.vz * hit.nz;

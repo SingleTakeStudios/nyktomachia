@@ -229,7 +229,7 @@ export class Human extends Rig {
     this.legs(dt); if (this.footfall) this.tread(); if (this.seated) this.seat(); this.soar();
     const armed = this.gun?.object.visible && (this.oneShot <= 0 || this.aiming > 0.3), free = 1 - this.aiming;
     if (this.carrying && free > 0.05) this.rest(this.load + 0.012, 0.99, 0.42, v3(-0.05, -0.35, 1), v3(-1, 0.12, 0), RELAXED, free);
-    else if (this.seated === 'bike' && free > 0.05) { if (this.handrest === 'bars') this.rest(0.33, 1.02, 0.52, v3(-0.35, -0.35, 1), v3(0, -1, -0.3), FIST, free); else this.rest(0.17, 0.98, 0.4, v3(-0.5, -0.1, 1), v3(-1, 0, -0.3), RELAXED, free); }
+    else if (this.seated === 'bike' && free > 0.05) { if (this.handrest === 'bars') this.rest(0.23, 1.12, 0.38, v3(-0.35, -0.35, 1), v3(0, -1, -0.3), FIST, free); else this.rest(0.17, 0.98, 0.4, v3(-0.5, -0.1, 1), v3(-1, 0, -0.3), RELAXED, free); }
     if (this.was >= 0 && (this.reload < 0 || !armed)) this.settle(); if (this.loose.length) this.fall(dt);
     if (armed) this.weapon(this.gun!, dt); else if (this.gun?.object.visible) this.follow(this.gun);
     this.face(dt);

@@ -1,0 +1,19 @@
+{
+  "cap": 17,
+  "capAtWar": 4,
+  "wide": 4.5,
+  "mix": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 2, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+  "regions": {
+    "island": { "pickup": 5, "hatchback": 4, "compact": 5, "offroad": 3, "suv": 2, "coupe": 2, "sedan": 2, "wagon": 1, "police": 1, "post": 1 },
+    "serres": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 4, "offroad": 1, "sport": 1, "police": 1, "post": 1 },
+    "xanthi": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 4, "offroad": 1, "sport": 1, "police": 1, "post": 1 },
+    "antarctica": { "offroad": 4, "pickup": 4, "suv": 2, "service": 1 },
+    "dubai": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 7, "wagon": 3, "coupe": 3, "minivan": 3, "pickup": 2, "offroad": 1, "sport": 4, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+    "mumbai": { "sedan": 5, "hatchback": 5, "compact": 8, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 2, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+    "cairo": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 6, "pickup": 2, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+    "nairobi": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 6, "pickup": 2, "offroad": 3, "sport": 1, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+    "tokyo": { "sedan": 5, "hatchback": 5, "compact": 8, "suv": 3, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 2, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 4, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1 },
+    "newyork": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 4, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 3, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 6, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1, "cab": 2, "schoolbus": 1 },
+    "sanfrancisco": { "sedan": 5, "hatchback": 5, "compact": 4, "suv": 4, "wagon": 3, "coupe": 2, "minivan": 3, "pickup": 3, "offroad": 1, "sport": 1, "police": 1, "post": 1, "taxi": 6, "bus": 2, "ambulance": 1, "garbage": 1, "firetruck": 1, "service": 1, "towtruck": 1, "cab": 2, "schoolbus": 1 }
+  }
+}

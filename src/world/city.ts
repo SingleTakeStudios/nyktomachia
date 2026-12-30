@@ -46,6 +46,8 @@ class FacadeBuilder {
   }
 }
 
+/** Solid parts of the houses that are not built like the others: middle, width, depth and height, seen from the front (+z). */
+const WALLED: Record<string, readonly (readonly [x: number, z: number, w: number, d: number, h: number])[]> = { house_d: [[-2.5, -1.8, 5, 5.9, 4.4], [2.35, -1.8, 4, 6.4, 4.4]], house_e: [[0, 0, 5.5, 6.3, 8], [4.8, 2.2, 2, 2.2, 1.6]], house_f: [[0, 0, 16, 6.6, 9.8]] };
 /** Generates every town: buildings, collision volumes, and the list of street props for the Scatter system. */
 export class City {
   readonly group: THREE.Group;
@@ -142,9 +144,10 @@ export class City {
   }
   private house(x: number, z: number, yaw: number, rng: Rng) {
     const y = this.col.height(x, z);
-    this.props.push({ kind: rng.pick(['house_a', 'house_a', 'house_b', 'house_c']), x, z, yaw, scale: 1 });
-    this.col.addBox(x, z, 10, 9, yaw, y - 3, y + 5);
-    this.col.addBox(x - 5.2 * Math.cos(yaw) + 3 * Math.sin(yaw), z + 5.2 * Math.sin(yaw) + 3 * Math.cos(yaw), 5, 4.6, yaw, y - 3, y + 3.1);
+    const kind = rng.pick(['house_a', 'house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'house_f']), walls = WALLED[kind]; this.props.push({ kind, x, z, yaw, scale: 1 });
+    if (walls) for (const [a, b, w, d, h] of walls) this.col.addBox(x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw), w, d, yaw, y - 3, y + h);
+    else { this.col.addBox(x, z, 10, 9, yaw, y - 3, y + 5);
+    this.col.addBox(x - 5.2 * Math.cos(yaw) + 3 * Math.sin(yaw), z + 5.2 * Math.sin(yaw) + 3 * Math.cos(yaw), 5, 4.6, yaw, y - 3, y + 3.1); }
     for (let i = 0; i < 3; i++) this.props.push({ kind: rng.pick(['bush', 'cypress', 'olive']), x: x + rng.range(-13, 13), z: z - Math.cos(yaw) * rng.range(8, 12), yaw: rng.range(0, 6), scale: rng.range(0.7, 1.1) });
   }
   private rural() {

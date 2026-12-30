@@ -21,6 +21,7 @@
     "test:systems": "node tests/e2e/systems.mjs",
     "test:autodrive": "node tests/e2e/autodrive.mjs",
     "test:borders": "node tests/e2e/borders.mjs",
+    "test:athens": "node tests/e2e/athens.mjs",
     "test:thessaloniki": "node tests/e2e/thessaloniki.mjs",
     "test:map": "node tests/e2e/map.mjs",
     "test:serres": "node tests/e2e/serres.mjs",
@@ -62,6 +63,7 @@
     "meshoptimizer": "^1.3.0",
     "playwright-core": "^1.66.1",
     "rolldown": "~1.6.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },

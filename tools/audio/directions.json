@@ -1403,5 +1403,13 @@
   "bh_1": "amazed, out of breath, half laughing",
   "cw_1": "cheerful radio host, then careful",
   "cw_2": "dry radio host, deadpan",
-  "cw_3": "friendly radio host, warning"
+  "cw_3": "friendly radio host, warning",
+  "hl_call": "dry, amused, tired but fond",
+  "hl_box": "reading a label, then amazed",
+  "hl_brake": "deadpan, playful",
+  "hl_drones": "shouting, alarmed",
+  "hl_hello": "excited, calling out, bubbly",
+  "hl_thanks": "overjoyed, bright, triumphant",
+  "hl_who": "quiet aside, puzzled, amused",
+  "hl_end": "deadpan, amused"
 }

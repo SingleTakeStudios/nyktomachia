@@ -1403,5 +1403,13 @@
   "bh_1": ["partner", "It ate itself! The whole ship! And not one roof tile down there is broken."],
   "cw_1": ["radio", "Good morning, and it really is one: the sun is up! The walls are up too. Part of the alien fleet never signed the peace, so please don't fly into anything purple."],
   "cw_2": ["radio", "We asked the aliens about the attacks. They say: that is not our army. We asked whose army it is. They say: unofficially, ours."],
-  "cw_3": ["radio", "If a small mothership starts to smoke, don't stop to take a picture. You have ten seconds. The couple in the orange van counted them for us."]
+  "cw_3": ["radio", "If a small mothership starts to smoke, don't stop to take a picture. You have ten seconds. The couple in the orange van counted them for us."],
+  "hl_call": ["irini", "Owl van, one more for you, when you have a minute. There's a box at Omonia, for Heleny in Kypseli. She streams on Twitch. She's asked me about it every day. Every. Day."],
+  "hl_box": ["partner", "Fragile. This side up. It's a graphics card. A fifty-ninety! This box is worth more than the van."],
+  "hl_brake": ["lead", "Then I'll drive carefully. I might even use the brake."],
+  "hl_drones": ["partner", "Drones! Shoot whatever you like, but not near the box!"],
+  "hl_hello": ["heleny", "Is that it? Chat, it's here! It's really here!"],
+  "hl_thanks": ["heleny", "Now I can stream in 4K!"],
+  "hl_who": ["partner", "Four K. And who's watching?"],
+  "hl_end": ["lead", "The aliens, probably. I hope they subscribe."]
 }

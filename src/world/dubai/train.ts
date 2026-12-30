@@ -14,8 +14,7 @@ export function onRail(d: number, out = { x: 0, z: 0, yaw: 0 }) { d = Math.min(T
 export class Train {
   /** How far its nose has come. */ d = 0; running = false; private v = 0; private cars: THREE.Group[] = []; private game: Game; private clamps = new Map<string, number>();
   constructor(game: Game) {
-    this.game = game; const mat = (c: number, glow = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3, emissive: c, emissiveIntensity: glow }), blue = mat(0x2f8fae), pale = mat(0xe8ecef), glass = mat(0x18242c), light = mat(0xffe6b0, 0.9);
-    for (let i = 0; i < CARS; i++) { const g = new THREE.Group(); for (const [w, h, l, y, m] of [[2.9, 1.2, LONG - 0.7, 1.3, pale], [2.86, 1.1, LONG - 1, 2.45, light], [2.92, 0.5, LONG - 0.7, 3.2, blue], [2.6, 0.3, LONG - 1.4, 3.6, pale], [2.2, 0.6, LONG - 2, 0.45, glass]] as const) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.y = y; o.castShadow = true; g.add(o); } for (let k = -3; k <= 3; k++) { const o = new THREE.Mesh(new THREE.BoxGeometry(2.96, 1.15, 0.5), blue); o.position.set(0, 2.45, k * 2.3); g.add(o); } this.cars.push(g); game.scene.add(g); }
+    this.game = game; for (let i = 0; i < CARS; i++) { const g = new THREE.Group(), end = i === 0 || i === CARS - 1, m = game.assets.model(end ? 'metro_nose' : 'metro'); if (i) m.rotation.y = Math.PI; g.add(m); this.cars.push(g); game.scene.add(g); }
     this.place();
   }
   private car(i: number) { return onRail(this.d + CARS * LONG - (i + 0.5) * LONG); }

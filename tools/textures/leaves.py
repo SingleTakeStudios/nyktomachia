@@ -58,21 +58,6 @@ def branch(kinds, seed, side, size, gap, spread, bark, sides=9, opposite=True, s
     return img
 
 
-def needles(seed):
-    """Pine: tufts of long needles along forked twigs."""
-    rnd = random.Random(seed); img = Image.new("RGBA", (N, N)); d = ImageDraw.Draw(img); stems = [twig(d, (N / 2, N - 4), 0, N * .7, 15, (92, 66, 46, 255), rnd.uniform(-.2, .2))]
-    for i in range(9): s = -1 if i % 2 else 1; x, y, a = stems[0][4 + i * 2]; stems.append(twig(d, (x, y), a + s * rnd.uniform(.6, 1.0), N * (.36 - .02 * i), 9, (100, 74, 50, 255), -s * .5))
-    jobs = []
-    for st in stems:
-        for x, y, a in st[3 if st is stems[0] else 1:]:
-            for _ in range(15): jobs.append((rnd.random(), x, y, a + rnd.gauss(0, .62), rnd.uniform(95, 165)))
-    jobs.sort()
-    for o, x, y, a, l in jobs:
-        g = .45 + .6 * o; c = (int(74 * g + rnd.uniform(0, 16)), int(104 * g + rnd.uniform(0, 14)), int(52 * g), 255); m = a + rnd.uniform(-.15, .15)
-        mx, my = x + math.sin(a) * l * .5, y - math.cos(a) * l * .5; d.line((x, y, mx, my), fill=c, width=5); d.line((mx, my, mx + math.sin(m) * l * .5, my - math.cos(m) * l * .5), fill=c, width=3)
-    return img
-
-
 def frond(straps, seed):
     """One palm frond, 1:4: leaflets off a central rib, longest in the middle."""
     rnd = random.Random(seed); H = 2 * N; img = Image.new("RGBA", (N, H)); d = ImageDraw.Draw(img); n = 58
@@ -91,11 +76,3 @@ def save(img, name, w, h):
 
 olive = leaves("LeafSet013", (.74, .84, .72), .5); silver = leaves("LeafSet013", (1.0, 1.06, 1.05), .3)
 save(branch(olive * 2 + silver, 3, (.45, .8), 128, 34, (.45, .85), (112, 100, 84, 255), 10), "olive", 512, 512)
-save(branch(leaves("LeafSet024", (.78, .8, .62), .82), 5, (.6, 1.0), 172, 62, (.7, 1.15), (96, 78, 58, 255), 9, squash=(.75, 1.05)), "broadleaf", 512, 512)
-save(branch(leaves("LeafSet022", (.62, .72, .6), .7, None), 8, (.5, .9), 150, 46, (.5, 1.0), (92, 74, 54, 255), 9), "bush", 512, 512)
-save(needles(4), "pine", 512, 512)
-sprays = [s.rotate(-90, expand=True) for s in leaves("LeafSet019", (.72, .8, .62), .75)]; c = Image.new("RGBA", (N, N)); rnd = random.Random(2)
-for i in range(15): put(c, sprays[i % len(sprays)], N / 2 + rnd.uniform(-60, 60), N - 20 - i * 34, (-1) ** i * rnd.uniform(.12, .55), rnd.uniform(420, 540) * (1 - i * .018), .6 + .03 * i, 1.0)
-save(c, "cypress", 512, 512)
-save(frond(leaves("Foliage001", (.86, .92, .7), .85)[:8], 6), "palm", 256, 512)
-for b in ("bark_willow", "bark_platanus", "pine_bark", "palm_tree_bark"): i = Image.open(f"{SRC}/{b}.jpg").convert("RGB"); i.crop((0, 0, i.width, i.width)).resize((256, 256), Image.LANCZOS).save(f"{OUT}/{b}.png")

@@ -14,6 +14,15 @@ test('the settings name exactly what the enums name', () => {
   for (const e of Object.values<any>(read('encounters'))) { assert.ok(lines[e.line]); assert.ok(e.waves.flatMap(Object.keys).every((k: string) => kinds.includes(k))); }
   for (const g of read('gifts')) { assert.ok(Region.parse(g.from)); assert.ok(Object.keys(g.guns ?? {}).every(w => w === 'all' || Object.values<string>(WeaponId).includes(w))); }
 });
+test('every alien uses movements and materials that its model has', () => {
+  const FALLS = ['grunt', 'drone', 'warden', 'mite', 'titan', 'colossus', 'kaiju']; // no death movement: `Rig.topple` tips them over, or they burst
+  for (const [kind, a] of Object.entries<any>(read('aliens'))) {
+    const b = readFileSync(`public/models/cc/${a.model}.glb`), doc = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), clips = doc.animations.map((c: any) => c.name), materials = doc.materials.map((m: any) => m.name);
+    for (const [use, clip] of Object.entries<string>(a.clips)) assert.ok(clips.includes(clip) || (use === 'death' && FALLS.includes(kind)), `${kind}: ${clip}`);
+    for (const m of Object.keys(a.tint ?? {})) assert.ok(materials.includes(m), `${kind}: ${m}`);
+    if (a.boss) assert.ok(clips.includes('Attack'), `${kind} strikes`);
+  }
+});
 test('every region has settings that fit together', () => {
   for (const { id, spec, next, previous } of Region.all) {
     assert.equal(spec.xp.length, spec.missions, id); assert.equal(spec.fights.length, spec.missions, id); assert.ok(lines[spec.departure], id); for (const l of [...(spec.radio?.during ?? []), ...(spec.radio?.after ?? [])]) assert.ok(lines[l], l);

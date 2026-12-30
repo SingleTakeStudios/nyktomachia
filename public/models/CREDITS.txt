@@ -1,0 +1,518 @@
+The 3D models inside this game: title, author, licence, source and what was changed.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/     CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/     The MIT licence of the people is in people/LICENSE.txt.
+
+==============================================================================
+
+People and their animation
+
+What: Danae (Female_Adult_01), Nikos (Male_Adult_08) and ten pedestrians (Business_Male_02, Business_Female_04, Female_Adult_08, 12, 17, Male_Adult_03, 04, 12, 16, Construction_Male_08)
+    Source: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox)
+    Author: Microsoft
+    Licence: MIT
+    Changes: Uniforms recoloured, bones renamed and reduced, textures resized
+
+What: Army uniforms, Sergeant Drakos and three soldiers (Military_Male_01, 02, 03, 04, Military_Female_01)
+    Source: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox)
+    Author: Microsoft
+    Licence: MIT
+    Changes: Recoloured olive; Danae's and Nikos's heads fitted to two of the bodies
+
+What: Idle, look around, walk, jog, run and sit clips
+    Source: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox)
+    Author: Microsoft
+    Licence: MIT
+    Changes: Forward drift removed
+
+What: Roll, fall, death, kneel, throw, hit and talk clips
+    Source: Universal Animation Library (https://quaternius.com/packs/universalanimationlibrary.html), standard version
+    Author: Quaternius; downloaded from the glTF copy (https://github.com/J-Ponzo/gltf-universal-animation-library) kept by J-Ponzo
+    Licence: CC0 1.0
+    Changes: Transferred to the Rocketbox skeleton
+
+The files in public/models/people: hero_f, hero_m, hero_army_f, hero_army_m, ped_denim_m, ped_green_f, ped_hoodie_f, ped_jacket_m, ped_suit_f, ped_suit_m, ped_tee_f, ped_tee_m, ped_tweed_m, ped_worker_m, sergeant_m, soldier_a_m, soldier_b_m, soldier_c_f, and the clips anim_f and anim_m.
+
+Downloaded by tools/characters/fetch.sh and built by tools/characters/build.py. Aiming, grips, reloading, recoil, strafing, gaze and blinking are our own code (src/entities/human.ts).
+
+==============================================================================
+
+Cars, buses and trucks
+
+These require attribution. All three are from Sketchfab and under CC BY 4.0. tools/blender/vehicles.py takes them apart, straightens them, gives every car its own turning wheels, makes the windows dark and the paint changeable, and shrinks the textures. The downloads are too big for GitHub: to build the models again, put the GLB files into assets-src/cc/, run the script and then npm run assets:models vehicles.
+
+Files in public/models/vehicles: compact, coupe, hatchback, minivan, offroad, pickup, sedan, sport, suv, wagon
+    Model: Generic passenger car pack
+    Author: Comrade1280
+    Source: https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+
+Files in public/models/vehicles: ambulance, bus, firetruck, garbage, police, post, schoolbus, service, taxi, towtruck, van
+    Model: Generic civil service vehicles pack
+    Author: Comrade1280
+    Source: https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465
+
+Files in public/models/vehicles: cab
+    Model: Canyon '75 Taxi - Low poly model
+    Author: Daniel Zhabotinsky
+    Source: https://sketchfab.com/3d-models/canyon-75-taxi-low-poly-model-9e8f92a215784f3d8aaaaeab1bef54c4
+
+==============================================================================
+
+Aliens
+
+These require attribution, except the mite. They were made lighter and rescaled, their pictures were bleached and shrunk so that the game can colour each kind, and only the movements the game uses were kept. The ogre lost the floor it stood on, and the beetle's eyes were brought back to its size. Falls for the kinds without a death movement are made in code. The Stalker is in the next table.
+
+Files in public/models/cc: alien_grunt (also the friendly aliens)
+    Model: Pteran - Humanoid Beetle
+    Author: HighPolyDensity
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/pteran-humanoid-beetle-6fe9ab8e42554c83bfc4ae1571007c0d
+
+Files in public/models/cc: alien_brute
+    Model: Mountain Orge
+    Author: SamThePie (Sam.Hendy)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/mountain-orge-f18e6fb4a07b445095b5fcb5bec7fa7a
+
+Files in public/models/cc: alien_titan (also the Colossus and the giant of Tokyo)
+    Model: Fireborne Blight Queen
+    Author: HighPolyDensity
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/fireborne-blight-queen-0f65f0ee9ae9425bb6154c4a95a9c62a
+
+Files in public/models/cc: alien_walker (also the Lancer)
+    Model: Medium Mech Striker
+    Author: MSGDI
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/medium-mech-striker-27ba717c173a40b7841d2f2c6a89d823
+
+Files in public/models/cc: alien_drone (also the Warden)
+    Model: Scifi Drone 1.1
+    Author: Javier Martín Hidalgo (Jj.Mmhh)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/scifi-drone-11-dd21953e81a24bd385d16eaf0c6a8ae7
+
+Files in public/models/cc: mite
+    Model: Alien Bug Animated
+    Author: CDmir
+    Licence: CC0 1.0
+    Source: https://opengameart.org/content/alien-bug-animated
+
+==============================================================================
+
+Buildings
+
+These require attribution. All are from Sketchfab. They were rescaled and turned, and the textures were shrunk. The hangar lost the name and emblem of its newspaper, the depot is three copies of one hall in the colours of Pelekanos Express, the desert houses were whitewashed and got blue doors and shutters, the stone house lost its shed and has clay tiles instead of slate, and the scanned church stands without its piece of ground and with fewer triangles. The lamp, the flag, the pelican, the control tower and the wing of the observatory are ours. To build these models again, put the GLB files into assets-src/cc/, run tools/blender/buildings.py and then npm run assets:models downloads. The Eiffel Tower got the real heights of its floors and a plain brown. Of Big Ben only the shape is used: its stone, lead and clocks are painted by tools/blender/landmarks.py.
+
+Files in public/models/cc: lighthouse
+    Model: Lighthouse
+    Author: snrnsrk5
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/lighthouse-df1a56627fe44374b05ba93aff814672
+
+Files in public/models/cc: observatory
+    Model: ESA Optical Ground Station
+    Author: Fig Fogg
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/esa-optical-ground-station-73f9ddfa1e96447093718cb3a6bc11fd
+
+Files in public/models/cc: hangar
+    Model: Daily News Hangar at Zahns Airport
+    Author: Charlie (charles.jackson)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/daily-news-hangar-at-zahns-airport-fe90df586a644e3186080433a9c44135
+
+Files in public/models/cc: bunker (Fort Kastro)
+    Model: WW2 Field Bunker
+    Author: Golden (goldenblack4)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/ww2-field-bunker-6ea5cebdaa82455aa3aad26baa6e0375
+
+Files in public/models/cc: depot (Pelekanos Express)
+    Model: Small Warehouse
+    Author: Pinos (PauloWardson)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/small-warehouse-c7f4c017c20943cb9e9e559822a5c402
+
+Files in public/models/cc: house_d, house_e (island)
+    Model: Desert Houses
+    Author: Gunnar Correa
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/desert-houses-86153c62aa684ab1a5e0caeaa0450ca2
+
+Files in public/models/cc: house_f (island)
+    Model: Lowpoly building
+    Author: Just8
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/lowpoly-building-eb3ab0671fa94bdab7d1059bcb6dc138
+
+Files in public/models/cc: church_brick (Athens)
+    Model: Byzantine Church: Παναγία Κουμπελίδικη Kastoria
+    Author: Σάκης Ευαγγέλου (evagel)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/byzantine-church-kastoria-dd3f37c1d3f44997ab2f45f568d115ee
+
+Files in public/models/cc: eiffel (Paris)
+    Model: Eiffel Tower
+    Author: Anshul Sharma (anshulsharmaji553)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/eiffel-tower-3185adfc04544bf6bd573e1955ec7884
+
+Files in public/models/cc: bigben (London; the shape only, its picture is ours)
+    Model: Big Ben
+    Author: jettrickdesign
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/big-ben-58064c3815f34b759a5bbb75fb8d8eb2
+
+==============================================================================
+
+The aliens' ships, machines and growth
+
+The models require attribution. All are from Sketchfab. They were rescaled and turned, most were made lighter, and all but the flyer were painted in one dark violet with cyan and violet light, and the textures were shrunk. The windows of the flyer were left open. The arc gun lost a loose part, the spire and the generator got a light of our own inside, and the beacon is the cube half open. Of the door only the leaf and its frame are used, without the wall, the floor and the tunnel.
+
+Files in public/models/cc: fighter
+    Model: Stealth Ship - Vehicle Design
+    Author: Michael Wright (rawer)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/stealth-ship-vehicle-design-7e2d1b5b9f0249cfb3111a00bf48237b
+
+Files in public/models/cc: raptor (the second kind of fighter)
+    Model: Organic alien spaceship
+    Author: ricksticky
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/organic-alien-spaceship-af5018eeddab45919a11b9df3e86754c
+
+Files in public/models/cc: saucer
+    Model: UFO
+    Author: sebslom
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/ufo-75655f43c4fc4c56ab60746caf7119fe
+
+Files in public/models/cc: pod (drop pods and nests)
+    Model: Alien Prop
+    Author: Blender3D
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/alien-prop-cf0078ced21e419f972eacec41a9c5c5
+
+Files in public/models/cc: smallship (the small motherships over the cities)
+    Model: UFO Doodle
+    Author: re1monsen
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/ufo-doodle-d78d1fff4fdd450791726b3c93a02fdb
+
+Files in public/models/cc: flyer (the present of the peaceful aliens)
+    Model: I_Ship
+    Author: LaVADraGoN (lavadragon)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/i-ship-b1a1f4ea2c624c8bb63787240c9bc26b
+
+Files in public/models/cc: arcgun
+    Model: AWE-426
+    Author: Arbuzz747
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/awe-426-ebeb3a2f513a4c6da7ac45c4360dba3d
+
+Files in public/models/cc: spire (also the anchors that stop time)
+    Model: Alien Rock
+    Author: Alan Balodi (uistudios)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/alien-rock-9f4415661dcf4011b49ef052f2f85129
+
+Files in public/models/cc: generator (also the clamps on the train in Dubai)
+    Model: Sci-fi generator
+    Author: aksinia0987
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/sci-fi-generator-32c5436e8e9c459eac7471dce7c3878f
+
+Files in public/models/cc: beacon
+    Model: Sci-Fi Cube
+    Author: Memorie
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/sci-fi-cube-2c4b8f6de26b4e869d342a92d881debe
+
+Files in public/models/cc: blob (the growth round the spires)
+    Model: Living Flesh Blob - Free Organic Horror Asset
+    Author: Yury Misiyuk (Tim0)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/living-flesh-blob-free-organic-horror-asset-6357bbc094d54cf5ba150ef2951b3750
+
+Files in public/models/cc: door (in the halls of the mothership)
+    Model: Alien Temple Door By Jungle Jim
+    Author: Jungle Jim
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/alien-temple-door-by-jungle-jim-0c57880c317c45f8841888101175754e
+
+The plates on the hull of the big mothership (public/textures/plates.webp) come from Metal Plates 006 (https://ambientcg.com/a/MetalPlates006) by ambientCG, CC0 1.0. The ship itself is our own model.
+
+==============================================================================
+
+Animals, trees, rocks, the jet and the streets
+
+These require attribution, except the boat. All are from Sketchfab. They were made lighter and rescaled; the textures were shrunk. The jet lost the marks of its air force and got a lighter colour, the palm got greener, the olive wears the leaf branches of our own trees, and of the animals' and the alien's movements only the ones the game needs are left. The zebra had no skeleton: ours gives it one, with its own walk, gallop and grazing. The lion lost most of the cards of its mane and all of its short fur. The leaves of the trees were recoloured and thickened, and the cypress and the oak carry flat leaf cards in place of curved ones. The shelves of the kiosk are painted by our script in place of a photograph with brands on it. The metro got a nose, the cable car of Rio lost its piece of rope, and the one of San Francisco its window panes. The downloads are too big for GitHub: to build these models again, put the GLB files into assets-src/cc/, run tools/blender/downloads.py and tools/blender/streets.py and then npm run assets:models downloads. The goal was made as low and as wide as those on a beach, and the parachute was made shorter and painted orange and white.
+
+Files in public/models/cc: palm (dry cities)
+    Model: Arabic Palmtree
+    Author: gelmi.com.br (rodrigogelmi)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/arabic-palmtree-d76f0654b92d4cf994b528555525219b
+
+Files in public/models/cc: palm_coco (the tropics)
+    Model: Coconut Palm
+    Author: evolveduk
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3
+
+Files in public/models/cc: olive (the trunk)
+    Model: Old olive tree
+    Author: massive-graphisme
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/old-olive-tree-6328df8a0f214143a880a72b86db2ab4
+
+Files in public/models/cc: pine_umbrella (round the Mediterranean and in Cape Town)
+    Model: Umbrella Pine
+    Author: rhcreations
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/umbrella-pine-0de584cdb07a408c8e411d892cb2c9a7
+
+Files in public/models/cc: cypress
+    Model: Cypress tree
+    Author: ElectroNick
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/cypress-tree-249d8cb553a8469e9d645713f8e96ed1
+
+Files in public/models/cc: pine_scots (the north and the tropics)
+    Model: scots pine 1
+    Author: henry-212
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/scots-pine-1-7bac3155d69a4cfdabe4f2d4e1edbd38
+
+Files in public/models/cc: broadleaf
+    Model: Oak tree
+    Author: evolveduk
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/oak-tree-6468dd4d3eb240ef902b9057d9913606
+
+Files in public/models/cc: bush, bush2
+    Model: Bush models pack (gameready, LODs)
+    Author: LOLIPOP (lolipop_1707)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/bush-models-pack-gameready-lods-f2d9ffd3e6a94cf0b9464ccd66a4c2f8
+
+Files in public/models/cc: rock, rock2, rock3
+    Model: Free Rock Assets Pack
+    Author: JonhGillessen
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/free-rock-assets-pack-227f976b7675401e978858ddcb7fc0b1
+
+Files in public/models/cc: elephant
+    Model: African Elephant Bull - Rigged & Animated
+    Author: Animal Animator (animalanimator.com (https://animalanimator.com))
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/african-elephant-bull-rigged-animated-436483857ce84c77bd0f6c76fb3d4d2d
+
+Files in public/models/cc: giraffe
+    Model: Reticulated Giraffe - Rigged & Animated
+    Author: Animal Animator (animalanimator.com (https://animalanimator.com))
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/reticulated-giraffe-rigged-animated-b8a7cf34d2614b8c93e76d5300f9aaaa
+
+Files in public/models/cc: lion
+    Model: Black-Maned Male Lion - Rigged & Animated
+    Author: Animal Animator (animalanimator.com (https://animalanimator.com))
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/black-maned-male-lion-rigged-animated-2c724cd1629641389f58eaffce7e8a37
+
+Files in public/models/cc: zebra
+    Model: Zebra
+    Author: Direct Dimensions (dirdim)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/zebra-bd7258ee007b4e0fb521abb74bfa99d0
+
+Files in public/models/cc: rhino
+    Model: White rhinoceros
+    Author: absol (absol_cg)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/white-rhinoceros-939baeb6d62a4824b8edb3c7f7ef54c7
+
+Files in public/models/cc: penguin
+    Model: African penguin (Spheniscus demersus) Low poly
+    Author: Major (majorgalah)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/african-penguin-spheniscus-demersus-low-poly-9e59070815fe451d93398e2ebdb9bb92
+
+Files in public/models/cc: stalker
+    Model: Alien Ninja Creature with 45 animations
+    Author: Jungle Jim
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/alien-ninja-creature-with-45-animations-d332cac883f54a2c98492e85f41455b2
+
+Files in public/models/cc: jet
+    Model: JASDF F-2A Low Poly model
+    Author: Yi Tsung Lee (WTigerTw)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/jasdf-f-2a-low-poly-model-e91124b750b74223bd5cb18d03a254cb
+
+Files in public/models/cc: bike
+    Model: Piaggio SI Scooter
+    Author: Tomaso (Tomasoo)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/piaggio-si-scooter-fe75689a108744b7acf5003d677d4c8e
+
+Files in public/models/cc: barrier, block, plastic_barrier, cone, crate, barrel, bin, hydrant, trashbag, trashbag2
+    Model: Street Asset Pack
+    Author: vmatthew
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48
+
+Files in public/models/cc: tram (Moscow)
+    Model: Tatra T2
+    Author: AlexanderRuz
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/tatra-t2-832be807365c49d5b6cb9844c4aa66f8
+
+Files in public/models/cc: cablecar (San Francisco)
+    Model: Cable Car Tram - Realistic 3D Model - Free
+    Author: GAMICO
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/cable-car-tram-realistic-3d-model-free-499eeed64638432fa08b9bf39c101cc9
+
+Files in public/models/cc: gondola (Rio)
+    Model: Cable Car
+    Author: ugarychev
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/cable-car-1621ec805f3b460faf50cd61f7bcb98f
+
+Files in public/models/cc: metro, metro_nose (Dubai)
+    Model: High Speed_ Wagon
+    Author: dannzjs
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/high-speed--wagon-73f203c89f0c4da0b58f412c7ce52429
+
+Files in public/models/cc: bench
+    Model: Park bench (Game ready)
+    Author: PT34
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/park-bench-game-ready-fd4d821a9e5f46cab786d4530133fc30
+
+Files in public/models/cc: shelter
+    Model: Old Bus Shelter - Bigger Version
+    Author: kruchu
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/old-bus-shelter-bigger-version-ab4d53f73bb74ad6ae722ae02db7b6dc
+
+Files in public/models/cc: stall (Istanbul, Cairo and Mumbai)
+    Model: Fruit Stand
+    Author: vijoyanto
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/fruit-stand-b51a0d71217c400eb147d966249320ba
+
+Files in public/models/cc: kiosk (Moscow and Tbilisi)
+    Model: Simple 90's Kiosk
+    Author: Vagabondare
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/simple-90s-kiosk-a04e69a838054f7cb39a635943ab9b0d
+
+Files in public/models/cc: goal (Rio)
+    Model: football gates
+    Author: Zint4r1
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/football-gates-4a6f088ff877432d8017497958b59a32
+
+Files in public/models/cc: chute (the parachute)
+    Model: Army Parachute
+    Author: amaraklov
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/army-parachute-af52e08feebc4d94a244692212ac25bb
+
+Files in public/models/cc: parasol, parasol2 (Rio)
+    Model: Parasol lowpoly - beach umbrella
+    Author: Harold.Llanos
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/parasol-lowpoly-beach-umbrella-bac8486298ab41ab884fccb867f1527b
+
+Files in public/models/cc: boat
+    Model: Mediterranean Fishing Boat
+    Author: Stuffin3D.com (noobozkurt)
+    Licence: CC0 1.0
+    Source: https://sketchfab.com/3d-models/mediterranean-fishing-boat-2b76697cd5054a33b071cc8c4a0e05c8
+
+==============================================================================
+
+Weapons, supplies, parcels and street lamps
+
+These require attribution, except the parcel locker. They were made lighter and rescaled, and their textures were shrunk. The rifle lost its sling and the launcher its front grip. The vest carries a Greek flag instead of an American one. The parcel lost the name of its maker, and the game prints a courier firm on it. The locker kept two of its four columns and got a sign on top. The first aid kit is green with a white cross instead of red with a red cross, which is a protected emblem.
+
+Files in public/models/cc: gun_pistol
+    Model: Pistol
+    Author: DJMaesen (bumstrum)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/pistol-5f6ec54257de449cacc8c872660b40d3
+
+Files in public/models/cc: gun_rifle
+    Model: Classic M4
+    Author: Mateusz Woliński (jeandiz)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/classic-m4-a747ebdbb3d941ecb09b459c62865a75
+
+Files in public/models/cc: shotgun
+    Model: Remington 870 Shotgun
+    Author: Milin Andrei (milinam2002)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b
+
+Files in public/models/cc: gun_launcher
+    Model: Game Ready PBR Grenade Launcher GL-06
+    Author: Leo_Newman
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/game-ready-pbr-grenade-launcher-gl-06-c06031637904402c85179bfce8b73e28
+
+Files in public/models/cc: grenade
+    Model: M67
+    Author: Firewarden
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467
+
+Files in public/models/cc: ammo
+    Model: AmmoCans_GameReady_Animated_PBR_FREE!
+    Author: Alexandr Chub (DT7)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/ammocans-gameready-animated-pbr-free-4d14272e44bd4bb6898d91b223296606
+
+Files in public/models/cc: medkit
+    Model: First Aid Kit
+    Author: Doctor_Fastoss87
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/first-aid-kit-a6cc12f1d4a14a0fb3aed520cb196549
+
+Files in public/models/cc: armor
+    Model: Tactical Plate Carrier Vest - Game Ready
+    Author: Exactly (txyrm70)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/tactical-plate-carrier-vest-game-ready-3b51e6329dbb4b0aa14e43f12eb6c42a
+
+Files in public/models/cc: parcel
+    Model: Set of Cardboard Boxes
+    Author: NotAnotherApocalypticCo.
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/set-of-cardboard-boxes-8986ba512f704ac5b253286a0d1ad8bb
+
+Files in public/models/cc: streetlight
+    Model: Various Low-Poly Street Lights
+    Author: KMB3D (kmb_jr)
+    Licence: CC BY 4.0
+    Source: https://sketchfab.com/3d-models/various-low-poly-street-lights-1173b0c4d9b0400bbeaafbee0e94ca59
+
+Files in public/models/cc: mailbox
+    Model: Universal City H088 parcel locker
+    Author: Horrd
+    Licence: CC0 1.0
+    Source: https://horrd.com/asset/universal-city-h088-parcel-locker-cc0
+
+==============================================================================
+
+Leaves of the olive
+
+The olive carries leaf branches of ours. Their image is arranged and recoloured from this photograph by tools/textures/leaves.py. It is CC0 1.0.
+
+Used for: Olive leaves
+    Asset: LeafSet013
+    Author: ambientCG
+    Source: https://ambientcg.com/view?id=LeafSet013

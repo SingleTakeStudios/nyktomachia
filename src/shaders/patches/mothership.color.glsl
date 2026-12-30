@@ -5,6 +5,10 @@
   vec2 w = fwidth(vec2(r / 58., r * a / 58.)) + .012;
   float seam = max(smoothstep(w.x, 0., min(f.x, 1. - f.x)), smoothstep(w.x * 1.2, 0., min(f.y, 1. - f.y))) * smoothstep(.5, .1, w.x);
   diffuseColor.rgb *= (.62 + .75 * h21(id)) * (.75 + .5 * vfbm(vP.xz * .004)) * (1. - .6 * seam);
+  float close = smoothstep(.02, .004, max(fwidth(vP.x), fwidth(vP.z)) / 48.);
+  vec3 plate = texture2D(plates, vP.xz / 48.).rgb;
+  diffuseColor.rgb *= mix(1., .1 + 3.4 * plate.b, close);
+  gSlope = vec3(plate.r - .5, 0., .5 - plate.g) * 2.2 * close;
   vec2 q = vec2(r, r * a) / 11.;
   vec2 c = floor(q), g = abs(fract(q) - .5);
   float fine = smoothstep(.9, .2, fwidth(q.x));

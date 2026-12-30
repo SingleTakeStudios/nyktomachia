@@ -48,7 +48,8 @@ export class RoadNetwork {
     }
   }
   /** Where a car can go from the far end of the edge it is on; turning round is the last resort. */
-  onward(edge: RoadEdge, node: number): RoadEdge { const all = this.nodes[node]!.edges.map(i => this.edges[i]!).filter(e => !e.walk && !(e.oneway && e.a !== node)), on = all.filter(e => e !== edge), l = on.length ? on : all; return l.length ? l[Math.floor(Math.random() * l.length)]! : edge; }
+  /** The next road from a junction, picked at random: one at least `least` wide from its middle, if there is any. */
+  onward(edge: RoadEdge, node: number, least = 0): RoadEdge { const all = this.nodes[node]!.edges.map(i => this.edges[i]!).filter(e => !e.walk && !(e.oneway && e.a !== node)), on = all.filter(e => e !== edge), wide = on.filter(e => e.half >= least), l = wide.length ? wide : on.length ? on : all; return l.length ? l[Math.floor(Math.random() * l.length)]! : edge; }
 
   private node(x: number, z: number): number {
     const key = `${Math.round(x)},${Math.round(z)}`;

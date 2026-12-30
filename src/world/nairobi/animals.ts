@@ -1,29 +1,32 @@
 import { AnimalKind } from '../../core/enums.ts';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Assets } from '../../core/assets.ts';
+import { Rig } from '../../entities/rig.ts';
 
-/** One kind of animal: how high its hips are, where its legs stand, how fast it walks and runs, how wide it is and how hard it hits. */
-interface Spec { hip: number; legs: readonly (readonly [number, number])[]; leg: number; walk: number; run: number; r: number; hit: number; gap: number; skin: number; eyes: readonly [number, number, number, number] }
+/** One kind of animal: how fast it walks and runs, how wide it is, how hard it hits and how much room it takes in a row. `size` scales the model, `pace` is how fast its feet move in its own walk and run, and `eyes` says where the eyes are and how big. */
+interface Spec { walk: number; run: number; r: number; hit: number; gap: number; size: number; pace: readonly [number, number]; head: RegExp; eyes: readonly [number, number, number, number] }
 export const SPECS: Record<AnimalKind, Spec> = {
-  elephant: { hip: 1.7, legs: [[-0.55, 1], [0.55, 1], [-0.55, -1], [0.55, -1]], leg: 0.3, walk: 1.7, run: 9.5, r: 1.3, hit: 34, gap: 4.6, skin: 0x8a8480, eyes: [0.56, 2.85, 2.25, 0.09] },
-  zebra: { hip: 0.95, legs: [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]], leg: 0.075, walk: 1.5, run: 13, r: 0.6, hit: 12, gap: 2.3, skin: 0xe9e4d8, eyes: [0.13, 1.66, 1.12, 0.045] },
-  giraffe: { hip: 2.4, legs: [[-0.3, 0.7], [0.3, 0.7], [-0.3, -0.7], [0.3, -0.7]], leg: 0.12, walk: 1.8, run: 11, r: 0.9, hit: 24, gap: 3.8, skin: 0xe6c88e, eyes: [0.17, 5.12, 1.95, 0.06] },
-  lion: { hip: 0.75, legs: [[-0.2, 0.52], [0.2, 0.52], [-0.2, -0.52], [0.2, -0.52]], leg: 0.095, walk: 1.4, run: 13, r: 0.6, hit: 22, gap: 2.4, skin: 0xc99a56, eyes: [0.11, 1.17, 1.2, 0.045] },
-  rhino: { hip: 0.95, legs: [[-0.42, 0.75], [0.42, 0.75], [-0.42, -0.75], [0.42, -0.75]], leg: 0.2, walk: 1.5, run: 11.5, r: 1, hit: 30, gap: 3.4, skin: 0x8f8a82, eyes: [0.33, 1.4, 1.75, 0.055] },
+  elephant: { walk: 1.7, run: 9.5, r: 1.3, hit: 34, gap: 4.6, size: 1.9, pace: [1.5, 7], head: /^DEF-head/, eyes: [0.42, 2.7, 2.2, 0.06] },
+  zebra: { walk: 1.5, run: 13, r: 0.6, hit: 12, gap: 2.3, size: 1, pace: [1.2, 7.1], head: /^Head$/, eyes: [0.105, 1.465, 1.04, 0.028] },
+  giraffe: { walk: 1.8, run: 11, r: 0.9, hit: 24, gap: 3.8, size: 1, pace: [1.35, 5.7], head: /^neck_C1/, eyes: [0.27, 4.85, 2.25, 0.065] },
+  lion: { walk: 1.4, run: 13, r: 0.6, hit: 22, gap: 2.4, size: 1, pace: [1.1, 6.6], head: /^head/, eyes: [0.1, 1.245, 1.06, 0.035] },
+  rhino: { walk: 1.5, run: 11.5, r: 1, hit: 30, gap: 3.4, size: 1, pace: [0.5, 1.6], head: /^head/, eyes: [0.28, 0.88, 1.24, 0.04] },
 };
-const C = new THREE.Color(), ball = (rx: number, ry: number, rz: number, x: number, y: number, z: number, tilt = 0, side = 0) => new THREE.SphereGeometry(1, 20, 14).scale(rx, ry, rz).rotateX(tilt).rotateZ(side).translate(x, y, z);
-/** A tapering tube from one point to another. */
-const tube = (a: readonly number[], b: readonly number[], r0: number, r1: number) => { const p = new THREE.Vector3(...(a as [number, number, number])), q = new THREE.Vector3(...(b as [number, number, number])), d = q.clone().sub(p), l = d.length(); return new THREE.CylinderGeometry(r1, r0, l, 10, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); };
-const paint = (g: THREE.BufferGeometry, f: number | ((x: number, y: number, z: number) => number)) => { const o = g.index ? g.toNonIndexed() : g, p = o.attributes.position!, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { C.set(typeof f === 'number' ? f : f(p.getX(i), p.getY(i), p.getZ(i))); c.set([C.r, C.g, C.b], i * 3); } o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.deleteAttribute('uv'); return o; };
-const stripe = (x: number, y: number, z: number) => (Math.sin(z * 26 + y * 7 + Math.abs(x) * 5) > 0 ? 0xefeae0 : 0x1d1b1e), patch = (x: number, y: number, z: number) => (Math.sin(y * 7 + z * 3) * Math.sin(z * 8 + x * 4) * Math.sin(x * 7 + y * 3 + 1) > -0.05 && Math.sin(y * 8.4 + z) > -0.75 ? 0xa8642e : 0xecd7a6);
-/** The body of an animal that looks along +z. Its legs move, so they come by themselves. */
-export function body(k: AnimalKind): THREE.BufferGeometry {
-  const s = SPECS[k].skin; if (k === 'elephant') return mergeGeometries([paint(ball(1.02, 1.12, 1.75, 0, 2.25, 0), s), paint(ball(0.66, 0.78, 0.74, 0, 2.85, 1.85), s), ...[-1, 1].map(q => paint(ball(0.72, 0.86, 0.07, q * 1.02, 2.8, 1.55, 0.1, q * 0.15), 0x7c726e)), ...[[0, 2.6, 2.4], [0, 1.9, 2.75], [0, 1.2, 2.8], [0, 0.55, 2.7], [0, 0.25, 2.95]].slice(1).map((b, i, l) => paint(tube(i ? l[i - 1]! : [0, 2.7, 2.3], b, 0.3 - i * 0.05, 0.25 - i * 0.05), s)), ...[-1, 1].map(q => paint(tube([q * 0.34, 2.25, 2.35], [q * 0.42, 1.75, 3.15], 0.09, 0.02), 0xf2ead6)), paint(tube([0, 2.5, -1.7], [0, 1.3, -1.95], 0.07, 0.04), 0x6f6864)])!;
-  if (k === 'zebra') return mergeGeometries([paint(ball(0.33, 0.38, 0.78, 0, 1.12, 0), stripe), paint(tube([0, 1.2, 0.55], [0, 1.68, 0.95], 0.22, 0.13), stripe), paint(ball(0.13, 0.15, 0.32, 0, 1.6, 1.15, 0.6), stripe), paint(ball(0.09, 0.09, 0.1, 0, 1.44, 1.36), 0x1d1b1e), paint(ball(0.035, 0.12, 0.42, 0, 1.6, 0.68, -0.85), 0x1d1b1e), ...[-1, 1].map(q => paint(ball(0.035, 0.1, 0.04, q * 0.09, 1.82, 1), 0xefeae0)), paint(tube([0, 1.25, -0.75], [0, 0.7, -0.95], 0.04, 0.06), 0x1d1b1e)])!;
-  if (k === 'giraffe') return mergeGeometries([paint(ball(0.48, 0.6, 1.05, 0, 2.75, 0, -0.18), patch), paint(tube([0, 2.9, 0.7], [0, 5, 1.6], 0.34, 0.15), patch), paint(ball(0.16, 0.18, 0.4, 0, 5.05, 1.9, 0.35), patch), paint(ball(0.1, 0.1, 0.12, 0, 4.9, 2.2), 0x8a6a48), ...[-1, 1].flatMap(q => [paint(tube([q * 0.07, 5.15, 1.7], [q * 0.08, 5.42, 1.66], 0.03, 0.04), 0x3a2a1e), paint(ball(0.13, 0.05, 0.04, q * 0.24, 5.12, 1.62), 0xe6c88e)]), paint(tube([0, 2.9, -1], [0, 1.8, -1.2], 0.05, 0.05), 0x3a2a1e)])!;
-  if (k === 'lion') return mergeGeometries([paint(ball(0.27, 0.31, 0.78, 0, 0.86, 0), s), paint(ball(0.43, 0.47, 0.32, 0, 1.08, 0.82), 0x6e4020), paint(ball(0.23, 0.24, 0.25, 0, 1.12, 1.05), s), paint(ball(0.12, 0.1, 0.14, 0, 1.03, 1.27), 0xe2c596), paint(ball(0.05, 0.035, 0.04, 0, 1.08, 1.4), 0x2a1c16), ...[-1, 1].map(q => paint(ball(0.07, 0.07, 0.04, q * 0.2, 1.34, 1), 0x8a5a30)), paint(tube([0, 0.95, -0.72], [0, 0.5, -1.35], 0.045, 0.03), s), paint(ball(0.07, 0.07, 0.1, 0, 0.48, -1.4), 0x4a2c18)])!;
-  return mergeGeometries([paint(ball(0.76, 0.76, 1.35, 0, 1.3, 0), s), paint(ball(0.42, 0.44, 0.75, 0, 1.18, 1.5, 0.3), s), paint(tube([0, 1.2, 2.05], [0, 1.95, 2.3], 0.13, 0.015), 0x5d564c), paint(tube([0, 1.4, 1.78], [0, 1.75, 1.84], 0.1, 0.015), 0x5d564c), ...[-1, 1].map(q => paint(ball(0.07, 0.16, 0.05, q * 0.28, 1.68, 1.25), 0x7c776f)), paint(tube([0, 1.5, -1.3], [0, 0.9, -1.45], 0.05, 0.03), s)])!;
+const HELD = new THREE.Color(2.6, 0.7, 3.6), EYE = new THREE.SphereGeometry(1, 10, 8), GLOW = new THREE.MeshBasicMaterial({ color: HELD });
+
+/** An animal on its own skeleton. Whoever is held by the ship has eyes that shine. */
+export class Animal {
+  readonly rig: Rig; private readonly spec: Spec; private readonly eyes: THREE.Mesh[] = [];
+  constructor(assets: Assets, kind: AnimalKind, vary = 1) {
+    const s = this.spec = SPECS[kind], rig = this.rig = new Rig(assets, kind, assets.animations(kind), s.size * vary); rig.root.updateMatrixWorld(true);
+    let head: THREE.Object3D | null = null; rig.body.traverse(o => { if (s.head.test(o.name)) head ??= o; }); const [x, y, z, r] = s.eyes;
+    for (const q of [-1, 1]) { const o = new THREE.Mesh(EYE, GLOW); o.scale.setScalar(r * vary); o.position.set(q * x * vary, y * vary, z * vary); rig.root.add(o); o.updateMatrixWorld(true); (head as THREE.Object3D | null)?.attach(o); this.eyes.push(o); }
+    rig.play('Idle');
+  }
+  set held(on: boolean) { for (const e of this.eyes) e.visible = on; }
+  /** Feet that follow the speed it really has. Whoever has no movement for something uses its walk, slower or faster. */
+  move(speed: number, dt: number, rest = 'Idle') {
+    const { rig, spec: s } = this, run = speed > s.walk * 1.8, want = run ? 'Run' : speed > 0.15 ? 'Walk' : rig.has(rest) ? rest : 'Idle', clip = rig.has(want) ? want : 'Walk';
+    rig.play(clip, 0.3, run ? speed / s.pace[1] : want === 'Walk' ? speed / s.pace[0] : clip === want ? 1 : 0); rig.update(dt);
+  }
 }
-/** A leg that hangs from the hip. */
-export function leg(k: AnimalKind): THREE.BufferGeometry { const s = SPECS[k], f = k === 'zebra' ? (_x: number, y: number) => (Math.sin(y * 30) > 0 ? 0xefeae0 : 0x1d1b1e) : k === 'giraffe' ? (_x: number, y: number) => (y > -1.1 && Math.sin(y * 9) > 0 ? 0xa8642e : 0xecd7a6) : s.skin; return mergeGeometries([paint(tube([0, 0.15, 0], [0, -s.hip + 0.06, 0], s.leg * 1.25, s.leg * 0.85), f), paint(new THREE.CylinderGeometry(s.leg, s.leg * 1.15, 0.1, 10).translate(0, -s.hip + 0.05, 0), k === 'lion' ? s.skin : 0x3a342f)])!; }
-export const eyes = (k: AnimalKind) => { const [x, y, z, r] = SPECS[k].eyes; return mergeGeometries([-1, 1].map(q => new THREE.SphereGeometry(r, 8, 6).translate(q * x, y, z)))!; };

@@ -1,10 +1,18 @@
 import music from '../config/music.json' with { type: 'json' };
+import sounds from '../config/sounds.json' with { type: 'json' };
 import type { Vector3 } from 'three';
 import type { Settings } from '../core/save.ts';
 import { clamp } from '../core/math.ts';
 
 /** Loop lengths of the unpadded songs; MP3 adds silence, so loop points are explicit. */
 const LOOPS: Record<string, number> = music.loops;
+/** Some effects were recorded more than once (`rifle`, `rifle2`, …), so that a burst is not the same shot again and again. */
+const TAKES: Record<string, number> = sounds.takes;
+/** Exact lengths of the sounds that repeat. */
+const REPEATS: Record<string, number> = sounds.loops;
+/** What a vehicle's engine sounds like. */
+export enum Motor { Car, Bike, Van, Heavy }
+const take = (name: string, n: number) => (n > 1 ? `${name}${n}` : name);
 
 /** WebAudio mixer: music with crossfades, ducked under voice; pooled positional effects; synthesised engines. */
 export class Audio {
@@ -31,7 +39,7 @@ export class Audio {
     if (!p) this.buffers.set(path, (p = fetch(`audio/${path}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`)))).then(b => this.ctx.decodeAudioData(b)).catch(e => { console.warn(`Audio "${path}" unavailable:`, e); return null; })));
     return p;
   }
-  preload(names: string[]) { for (const n of names) void this.buffer(`sfx/${n}`); }
+  preload(names: string[]) { for (const n of names) for (let i = 1; i <= (TAKES[n] ?? 1); i++) void this.buffer(`sfx/${take(n, i)}`); }
 
   playMusic(name: string, fade = 1.6) {
     if (this.wanted === name) return;
@@ -60,12 +68,22 @@ export class Audio {
       vol *= (1 - d / range) ** 2; pan = clamp((dx * this.listener.rx + dz * this.listener.rz) / (d + 4), -1, 1) * 0.8;
     }
     this.recent.set(name, now);
-    void this.buffer(`sfx/${name}`).then(b => {
+    void this.buffer(`sfx/${take(name, 1 + Math.floor(Math.random() * (TAKES[name] ?? 1)))}`).then(b => {
       if (!b) return;
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
       s.buffer = b; s.playbackRate.value = (opts.rate ?? 1) * (0.95 + Math.random() * 0.1); g.gain.value = vol; p.pan.value = pan;
       s.connect(g).connect(p).connect(this.sfx); s.start();
     });
+  }
+
+  private beds = new Map<string, { gain: GainNode; src: AudioBufferSourceNode | null }>();
+  /** A sound that goes on and on, at this loudness; 0 fades it out. It is only fetched once it is wanted. */
+  bed(name: string, vol: number, rate = 1, quick = false) {
+    let b = this.beds.get(name); const t = this.ctx.currentTime; if (!b) {
+      if (vol <= 0) return; const gain = this.ctx.createGain(); gain.gain.value = 0; gain.connect(this.sfx); const made: { gain: GainNode; src: AudioBufferSourceNode | null } = { gain, src: null }; this.beds.set(name, (b = made));
+      void this.buffer(`sfx/${name}`).then(d => { if (!d) return; const s = this.ctx.createBufferSource(), L = REPEATS[name]!, pad = Math.max(0, d.duration - L) / 2; s.buffer = d; s.loop = true; s.loopStart = pad; s.loopEnd = pad + L; s.connect(gain); s.start(0, pad); made.src = s; });
+    }
+    b.gain.gain.setTargetAtTime(vol, t, quick ? 0.12 : 0.8); b.src?.playbackRate.setTargetAtTime(rate, t, 0.1);
   }
 
   /** Plays a voice clip and resolves with its duration once it starts; music ducks underneath. */
@@ -85,16 +103,18 @@ export class Audio {
   hush() { try { this.speaking?.stop(); } catch { /* already ended */ } this.speaking = null; }
 
   private jet: { gain: GainNode; low: BiquadFilterNode; whine: OscillatorNode; tone: GainNode } | null = null;
-  /** Jet engine, `thrust` 0-1; pass null to stop. Filtered noise for the roar and a thin whine from the turbine. */
-  setJet(thrust: number | null) {
+  /** Jet engine, `thrust` 0-1; pass null to stop. A recorded cockpit and afterburner over filtered noise and a thin whine from the turbine. Without `real` it is only the wind of a long fall. */
+  setJet(thrust: number | null, real = false) {
+    const on = real && thrust !== null, p = thrust ?? 0; this.bed('jet', on ? 0.45 + p * 0.3 : 0, 0.85 + p * 0.35, true); this.bed('burner', on ? clamp((p - 0.55) / 0.45, 0, 1) * 0.75 : 0, 0.95 + p * 0.1, true);
     const t = this.ctx.currentTime; if (!this.jet) {
       if (thrust === null) return; const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       const src = this.ctx.createBufferSource(), low = this.ctx.createBiquadFilter(), gain = this.ctx.createGain(), whine = this.ctx.createOscillator(), tone = this.ctx.createGain(); src.buffer = b; src.loop = true; low.type = 'lowpass'; gain.gain.value = tone.gain.value = 0; whine.type = 'triangle'; src.connect(low).connect(gain).connect(this.sfx); whine.connect(tone).connect(this.sfx); src.start(); whine.start(); this.jet = { gain, low, whine, tone };
     }
-    const j = this.jet, k = thrust ?? 0; j.gain.gain.setTargetAtTime(thrust === null ? 0 : 0.16 + k * 0.3, t, 0.15); j.low.frequency.setTargetAtTime(260 + k * k * 1900, t, 0.2); j.whine.frequency.setTargetAtTime(900 + k * 1500, t, 0.3); j.tone.gain.setTargetAtTime(thrust === null ? 0 : 0.012, t, 0.2);
+    const j = this.jet, k = thrust ?? 0; j.gain.gain.setTargetAtTime(thrust === null ? 0 : (0.16 + k * 0.3) * (real ? 0.4 : 1), t, 0.15); j.low.frequency.setTargetAtTime(260 + k * k * 1900, t, 0.2); j.whine.frequency.setTargetAtTime(900 + k * 1500, t, 0.3); j.tone.gain.setTargetAtTime(thrust === null ? 0 : 0.012, t, 0.2);
   }
   /** rpm 0-1, load 0-1; pass null to stop. */
-  setEngine(rpm: number | null, load = 0, bike = false, skid = 0) {
+  setEngine(rpm: number | null, load = 0, motor = Motor.Car, skid = 0) {
+    const bike = motor === Motor.Bike, r = rpm ?? 0, off = rpm === null; this.bed('van', !off && motor === Motor.Van ? 0.5 + load * 0.4 : 0, 0.9 + r * 1.2, true); this.bed('heavy', !off && motor === Motor.Heavy ? 0.5 + load * 0.4 : 0, 0.75 + r * 0.8, true);
     const t = this.ctx.currentTime;
     if (!this.engine) {
       if (rpm === null) return;
@@ -106,6 +126,6 @@ export class Audio {
     }
     const e = this.engine, f = (bike ? 62 : 38) + (rpm ?? 0) * (bike ? 190 : 105);
     e.osc.frequency.setTargetAtTime(f, t, 0.06); e.osc2.frequency.setTargetAtTime(f * 0.502, t, 0.06); e.filter.frequency.setTargetAtTime(240 + (rpm ?? 0) * 900 + load * 700, t, 0.08);
-    e.gain.gain.setTargetAtTime(rpm === null ? 0 : 0.075 + load * 0.07, t, 0.12); this.skid!.gain.setTargetAtTime(clamp(skid, 0, 1) * 0.3, t, 0.05);
+    e.gain.gain.setTargetAtTime(rpm === null ? 0 : (0.075 + load * 0.07) * (motor === Motor.Van || motor === Motor.Heavy ? 0.35 : 1), t, 0.12); this.skid!.gain.setTargetAtTime(clamp(skid, 0, 1) * 0.3, t, 0.05);
   }
 }

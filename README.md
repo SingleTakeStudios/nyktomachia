@@ -118,22 +118,25 @@ Gamepads work too.
 - **Parcels have condition.** Drive badly and the tip shrinks. Tips buy upgrades.
 - **Gifts.** Every city you free, from Athens to Cairo, gives you something to keep: a sight ground from a lighthouse lens, a clockwork loader, plates off a tugboat, a pizza bag that spares your parcels. Most make the guns, the van or the couple better, and the pause menu lists them.
 - **One ear each.** In Xanthi Iordanis gives the couple a pair of hearing aids with a splinter of the ship inside. From then on they speak their own language, English or Greek, and everybody in the world understands them, and they everybody.
+- **Heleny's parcel:** once the first mission in Athens is done, a box waits at Omonia: a GPU 5090 for a streamer in Kypseli, who goes live in five minutes. It is optional, and the main story never waits for it. There is a [teaser](media/nyktomachia-teaser-4k-discord.mp4) about it.
 - **Drop boxes** save, heal, sell ammo and upgrades, offer jobs and handle fast travel.
-- Seven vehicles, five weapons, grenades, eleven alien types (mites that explode, stalkers you can hardly see, lancers that snipe, wardens that shield the others, the Colossus, and the giant of Tokyo among them), traffic, pedestrians, day and night.
+- 22 cars, buses, trucks and a moped, a fighter jet, five weapons, grenades, eleven alien types (mites that explode, stalkers you can hardly see, lancers that snipe, wardens that shield the others, the Colossus, and the giant of Tokyo among them), traffic, pedestrians, day and night.
 - Retrying a mission quietly makes it easier, so nobody gets stuck. Titanomachy switches this off.
 
 ## AI tools used, and what each one did
 
 | Tool / model | What it did |
 |---|---|
-| **Claude Code (Claude Opus 5.6)** | Game design, story, dialogue and Greek translation; all TypeScript, shaders, UI and tests; found and checked the open-licence models; playtested through headless Chrome with a scripted bot and by reading screenshots |
-| **Claude, through Blender 5.3 scripts** | 31 original models (`tools/blender/build_models.py`), six kinds of tree, each with a flat version for the distance (`tools/blender/trees.py`), and the conversion of the people and their clips (`tools/characters/build.py`) |
-| **VoxCPM2** (open speech model, run locally) | Acts all 1,396 lines in English and Greek, in 38 voices (3,604 clips when complete, because both heroes read the couple's lines; the last cities are still being recorded, and until then their lines appear as subtitles only). Claude wrote an acting direction for every line, `tools/audio/directions.json`; `tools/audio/voice.py` records several takes and keeps the best |
+| **Claude Code (Claude Opus 5.6)** | Game design, story, dialogue and Greek translation; all TypeScript, shaders, UI and tests; found and checked the open-licence models and fitted them into the game; playtested through headless Chrome with a scripted bot and by reading screenshots |
+| **Claude, through Blender 5.2 scripts** | 7 original models (`tools/blender/build_models.py`), the downloaded vehicles, alien ships and machines, weapons, street furniture, buildings, animals, trees and jet made fit for the game, the trees with a flat version for the distance (`tools/blender/vehicles.py`, `tools/blender/downloads.py`, `tools/blender/trees.py`, `tools/blender/buildings.py`, `tools/blender/ships.py`, `tools/blender/streets.py`, `tools/blender/landmarks.py`), and the conversion of the people and their clips (`tools/characters/build.py`) |
+| **VoxCPM2** (open speech model, run locally) | Acts all 1,413 lines in English and Greek, in 39 voices (3,656 clips, because both heroes read the couple's lines). Claude wrote an acting direction for every line, `tools/audio/directions.json`; `tools/audio/voice.py` records several takes and keeps the best |
 | **Kokoro-82M** (open speech model, run locally) | The voice of each character, which VoxCPM2 then performs in |
 | **Whisper** (open speech recogniser, run locally) | Checked every English and Greek take against its text, which helps `voice.py` pick the best one |
-| **Claude, through NumPy synthesis** | Thirteen music tracks (dread, stealth, combat, battle, boss, farewell, Athens, the carnival of Xanthi and three radio stations among them) and 75 sound effects, `tools/audio/music.py` |
+| **Claude, through NumPy synthesis** | Thirteen music tracks (dread, stealth, combat, battle, titan, farewell, Athens, the carnival of Xanthi and three radio stations among them) and most of the sound effects, `tools/audio/music.py`. The shots, explosions, crashes, doors and the music of the air assault are recordings in the public domain, see [CREDITS.md](CREDITS.md) |
 
 Iordanis Kostelidis (Single Take Studios) chose the idea, the setting and the direction. Third-party models, images, clips, fonts and software are listed in [CREDITS.md](CREDITS.md).
+
+Thank you to [**HelenyMaist**](https://www.twitch.tv/helenymaist), Twitch streamer.
 
 `tools/audio/elevenlabs.mjs` can re-record the audio with ElevenLabs. **The bundled audio does not use it.** Update this table if you run it.
 
@@ -150,7 +153,7 @@ Each one runs the type check and unit tests first. A release also creates the Gi
 
 ## Reused and new
 
-Everything in `src/`, `tools/` and `public/models/own` was made for this hackathon. Reused: the MIT-licensed people, the CC models, the leaf and bark photographs, the NASA and Solar System Scope images of the Earth, the OpenStreetMap and Terrain Tiles data of Athens, Thessaloniki, Serres, Xanthi, Istanbul, Moscow, Tbilisi, Dubai, Mumbai, Shanghai, Tokyo, Sydney, Antarctica, Rio de Janeiro, San Francisco, New York, London, Paris, Cape Town, Nairobi and Cairo, Microsoft's building footprints, the animation clips, the fonts and the open-source libraries. [CREDITS.md](CREDITS.md) lists them all with authors and licences. If you host the build, keep `licenses.txt` and `models/people/LICENSE.txt` in it.
+Everything in `src/`, `tools/` and `public/models/own` was made for this hackathon. Reused: the MIT-licensed people, the CC models, the leaf photographs, the NASA and Solar System Scope images of the Earth, the OpenStreetMap and Terrain Tiles data of Athens, Thessaloniki, Serres, Xanthi, Istanbul, Moscow, Tbilisi, Dubai, Mumbai, Shanghai, Tokyo, Sydney, Antarctica, Rio de Janeiro, San Francisco, New York, London, Paris, Cape Town, Nairobi and Cairo, Microsoft's building footprints, the animation clips, the fonts and the open-source libraries. [CREDITS.md](CREDITS.md) lists them all with authors and licences. If you host the build, keep `licenses.txt` and `models/people/LICENSE.txt` in it.
 
 ## Licence
 
@@ -169,6 +172,7 @@ npm run test:e2e         # a bot plays all 122 missions in Chrome
 npm run test:systems     # partner driving, revives, retry, saving, side jobs, traffic, borrowing, collisions, deliveries, ranks, allies, cutscenes, difficulty, Greek
 npm run test:autodrive   # the partner drives fifty-nine trips, forty-six of them in the cities; reports crashes, time stuck and time off the road
 npm run test:borders      # plasma walls, the second mothership, flying from region to region, and one story and save through all of them
+npm run test:athens   # Athens: the side delivery to Heleny, from the call to the thanks, and only once
 npm run test:thessaloniki  # Thessaloniki: starts in the air, hyper speed, saves, side jobs, nobody ends up in the sea
 npm run test:map         # the full map in every region: zoom, drag, waypoints, street names
 npm run test:world       # the map of the world: what is locked, quick travel in both directions

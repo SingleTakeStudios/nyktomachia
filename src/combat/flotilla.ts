@@ -4,7 +4,7 @@ import { CITY, WAR } from '../config.ts';
 import type { Game } from '../game.ts';
 import { t } from '../i18n/i18n.ts';
 import { FLEET, type SmallShip } from '../world/links.ts';
-import { SHIP, buildMothership, hullBelow, type Hull } from '../world/mothership.ts';
+import { SHIP, buildSmallShip, hullBelow, type Hull } from '../world/mothership.ts';
 import type { Target } from './airWar.ts';
 import { Blast } from './blast.ts';
 
@@ -17,7 +17,7 @@ interface Small { spec: SmallShip; hull: Hull; mesh: THREE.Object3D; core: THREE
 export class Flotilla {
   readonly ships: Small[]; private game: Game; private told = -99; /** When one of them was last hit: they only fight back. */ hurt = -99; private last: Small | null = null; private readonly nova = new Blast(new THREE.Color(3.2, 2, 4.4));
   constructor(game: Game) {
-    this.game = game; const model = CITY ? buildMothership(game.assets) : null;
+    this.game = game; const model = CITY ? buildSmallShip(game.assets) : null;
     this.ships = FLEET.map(spec => { const hull = hullOf(spec), mesh = model!.clone(); mesh.position.set(spec.x, spec.y, spec.z); mesh.scale.set(hull.wide, hull.tall, hull.wide); mesh.visible = false; const core = new THREE.Mesh(CORE, CORE_SKIN); core.scale.setScalar(spec.r * 0.085); core.position.set(spec.x, hullBelow(0, hull) - 4, spec.z); core.visible = false; game.scene.add(mesh, core); return { spec, hull, mesh, core, target: null, fall: -1, boom: 0, rebel: !spec.door && FLEET.filter(f => !f.door).indexOf(spec) < 2 }; }); game.scene.add(this.nova.mesh);
   }
   /** After the peace two of them are back, and count anew: the unofficial army. */

@@ -5,14 +5,14 @@ import { SKIN } from '../realcity/buildings.ts';
 import { Mason, turn, type Plot } from '../realcity/mason.ts';
 import { raiseSpans } from '../realcity/spans.ts';
 
-const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, ORANGE = [196, 62, 40], CONCRETE = [186, 182, 172], ROSE = [206, 160, 124], DOME = [196, 122, 84], PALE = [232, 228, 216], RED = [150, 34, 32], WOOD = [168, 116, 66], CREAM = [240, 224, 180], BRICK = [146, 84, 66], DARK = [70, 74, 80];
+const P = SKIN.plain, G = SKIN.glass, ST = SKIN.stone, ORANGE = [196, 62, 40], CONCRETE = [186, 182, 172], ROSE = [206, 160, 124], DOME = [196, 122, 84], PALE = [232, 228, 216], CREAM = [240, 224, 180], BRICK = [146, 84, 66], DARK = [70, 74, 80];
 /** The middle of the bridge at a given z: it runs a little west of north. */
 export const DECK = (z: number) => (z > -1330 ? -2235 + ((z + 628) / 702) * 65 : -2300 + ((z + 1330) / 1055) * 98), TOWERS = [-1110, -2378] as const;
 
 /** What no map can draw in San Francisco: the red bridge, the ruin that was built as a ruin, the cable cars, the prison on its rock, and the skyline behind the hills. */
-export function raiseSanfrancisco(col: CollisionWorld, material: THREE.Material, _props: PropSpot[]): THREE.Group {
+export function raiseSanfrancisco(col: CollisionWorld, material: THREE.Material, props: PropSpot[]): THREE.Group {
   const m = new Mason(col), at = (x: number, z: number, yaw = 0) => turn(x, z, yaw, col.ground(x, z)); raiseSpans(m, col, CONCRETE);
-  golden(m); palace(m, at(318, 120)); fort(m, at(-2211, -722, 0.55)); car(m, at(2392, -128, 1.45)); car(m, at(1262, 1330, 0)); prison(m, turn(2500, -2500, 0.6, col.ground(2500, -2500)));
+  golden(m); palace(m, at(318, 120)); fort(m, at(-2211, -722, 0.55)); car(col, props, 2392, -127, -0.153); car(col, props, 1262, 1330, -0.154); prison(m, turn(2500, -2500, 0.6, col.ground(2500, -2500)));
   pyramid(m, turn(4333, 977, 0.15, 5)); coit(m, turn(4068, 178, 0, 0)); sutro(m, turn(-70, 5416, 0.5, 0)); skyline(m); return m.finish(material);
 }
 /** Two towers of two hundred and twenty-seven metres, two cables as thick as a man is tall, and a rope every fifteen metres. */
@@ -30,8 +30,8 @@ function palace(m: Mason, o: Plot) {
 }
 /** The brick fort below the bridge, which has never fired at anybody. */
 function fort(m: Mason, o: Plot) { m.paint(BRICK); for (const [a, b, w, d] of [[0, -22, 66, 11], [0, 22, 66, 11], [-28, 0, 11, 34], [28, 0, 11, 34]] as const) { m.block(o, a, b, -2, w, 15, d, true, ST); } m.paint(PALE); m.drum(o, -26, 20, 13, 1.4, 1.2, 6, P); m.paint(DARK); m.cone(o, -26, 20, 19, 1.8, 0.2, 1.6, P); }
-/** A cable car: open benches in front, a closed cabin behind, and a grip in between. */
-function car(m: Mason, o: Plot) { m.paint(DARK); m.block(o, 0, 0, 0.2, 7.6, 0.5, 1.9, true, P); m.paint(RED); m.block(o, 0, 0, 0.7, 8, 0.8, 2.3, true, P); m.paint(CREAM); m.block(o, -1.9, 0, 1.5, 4, 1.4, 2.2, true, G); m.paint(WOOD); for (const a of [0.6, 1.8, 3]) { m.block(o, a, 0, 1.5, 0.5, 0.5, 2.2, false, P); m.block(o, a + 0.3, 0, 1.9, 0.1, 0.6, 2.2, false, P); } m.paint(CREAM); for (const s of [-1, 1]) for (const a of [0.3, 2.1, 3.8]) m.block(o, a, s * 1.05, 1.5, 0.1, 1.5, 0.1, false, P); m.paint(RED); m.block(o, 0, 0, 2.95, 8.4, 0.24, 2.6, false, P); m.paint(CREAM); m.block(o, -0.2, 0, 3.19, 5.6, 0.4, 1.3, false, P); }
+/** A cable car, across the plot's own x axis. */
+function car(col: CollisionWorld, props: PropSpot[], x: number, z: number, yaw: number) { const S = Math.cos(yaw), C = Math.sin(yaw), y = col.ground(x, z); props.push({ kind: 'cablecar', x, z, yaw: Math.PI / 2 - yaw, scale: 1 }); for (const k of [-3.2, -1.1, 1.1, 3.2]) col.addCircle(x + S * k, z + C * k, 1.25, y + 3.2); }
 /** Alcatraz: a long house on a rock, a lighthouse, and a very good view of everything one cannot have. */
 function prison(m: Mason, o: Plot) { m.paint([122, 116, 98]); m.drum(o, 0, 0, -8, 78, 52, 30, P, 22); m.paint(CREAM); m.block(o, 0, 0, 20, 74, 15, 26, true, ST); m.paint(PALE); m.drum(o, -46, 4, 20, 2.6, 2, 24, P); m.paint(DARK); m.drum(o, -46, 4, 44, 2.2, 2.2, 3, G); m.cone(o, -46, 4, 47, 2.4, 0.2, 2, P); m.paint(CREAM); m.drum(o, 40, -8, 18, 3.4, 3.4, 20, P); }
 function pyramid(m: Mason, o: Plot) { m.paint(PALE); for (let i = 0; i < 16; i++) { const w = 46 * (1 - i / 17); m.block(o, 0, 0, i * 13, w, 13.1, w, false, i < 14 ? G : P); } m.cone(o, 0, 0, 208, 3, 0.2, 52, P); }

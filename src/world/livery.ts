@@ -5,6 +5,7 @@ type Pen = CanvasRenderingContext2D;
 const dot = (p: Pen, x: number, y: number, r: number) => { p.beginPath(); p.arc(x, y, r, 0, 7); p.fill(); };
 /** Emblems, each about 200 units high around the middle. */
 const EMBLEM: Record<string, (p: Pen, main: string, dark: string) => void> = {
+  pelican(p, main, dark) { p.fillStyle = dark; p.beginPath(); p.ellipse(-26, 34, 58, 36, -0.25, 0, 7); p.fill(); p.beginPath(); p.moveTo(-4, 30); p.bezierCurveTo(36, 10, -22, -34, 6, -74); p.lineTo(28, -60); p.bezierCurveTo(12, -30, 60, 0, 22, 52); p.fill(); dot(p, 18, -72, 22); p.fillStyle = main; p.beginPath(); p.moveTo(32, -82); p.lineTo(108, -58); p.quadraticCurveTo(84, -8, 30, -56); p.fill(); p.beginPath(); p.moveTo(-70, 22); p.quadraticCurveTo(-20, 0, 6, 34); p.quadraticCurveTo(-30, 56, -70, 22); p.fill(); p.fillStyle = '#f4efe4'; dot(p, 20, -76, 5); },
   owl(p, main, dark) { p.fillStyle = dark; p.beginPath(); p.moveTo(-78, -98); p.quadraticCurveTo(0, -52, 78, -98); p.quadraticCurveTo(98, 20, 50, 82); p.quadraticCurveTo(0, 112, -50, 82); p.quadraticCurveTo(-98, 20, -78, -98); p.fill(); for (const s of [-1, 1]) { p.fillStyle = main; dot(p, s * 34, -22, 31); p.fillStyle = dark; dot(p, s * 34, -22, 14); } p.fillStyle = main; p.beginPath(); p.moveTo(-11, 4); p.lineTo(11, 4); p.lineTo(0, 30); p.fill(); },
   mermaid(p, main, dark) { p.fillStyle = dark; p.beginPath(); p.moveTo(-14, 100); p.bezierCurveTo(-62, 40, 34, 10, -12, -42); p.lineTo(12, -42); p.bezierCurveTo(74, 12, 0, 40, 14, 100); p.fill(); p.fillStyle = main; for (const s of [-1, 1]) { p.beginPath(); p.moveTo(0, -36); p.quadraticCurveTo(s * 26, -96, s * 92, -92); p.quadraticCurveTo(s * 74, -28, 0, -30); p.fill(); } },
   sweet(p, main, dark) { p.fillStyle = main; for (const s of [-1, 1]) { p.beginPath(); p.moveTo(s * 44, 0); p.lineTo(s * 104, -48); p.lineTo(s * 88, 0); p.lineTo(s * 104, 48); p.fill(); } p.fillStyle = dark; p.beginPath(); p.roundRect(-56, -56, 112, 112, 22); p.fill(); p.fillStyle = main; for (const [x, y] of [[-20, -18], [22, -8], [-6, 26]] as const) dot(p, x, y, 12); },
@@ -27,24 +28,38 @@ const EMBLEM: Record<string, (p: Pen, main: string, dark: string) => void> = {
   falcon(p, main, dark) { p.fillStyle = dark; p.strokeStyle = main; p.lineWidth = 5; p.lineJoin = 'round'; p.beginPath(); p.moveTo(0, -46); p.quadraticCurveTo(14, -58, 24, -44); p.lineTo(16, -30); p.quadraticCurveTo(66, -34, 104, -76); p.quadraticCurveTo(100, -10, 34, 22); p.lineTo(22, 84); p.lineTo(0, 70); p.lineTo(-22, 84); p.lineTo(-34, 22); p.quadraticCurveTo(-100, -10, -104, -76); p.quadraticCurveTo(-60, -36, -12, -30); p.closePath(); p.fill(); p.stroke(); p.fillStyle = main; dot(p, 12, -44, 4); for (const s of [-1, 1]) { p.beginPath(); p.moveTo(s * 24, -6); p.lineTo(s * 72, -34); p.stroke(); p.beginPath(); p.moveTo(s * 20, 10); p.lineTo(s * 56, -8); p.stroke(); } },
   tulip(p, main, dark) { p.strokeStyle = dark; p.lineWidth = 15; p.lineCap = 'round'; p.beginPath(); p.moveTo(0, 20); p.lineTo(0, 98); p.moveTo(0, 92); p.quadraticCurveTo(52, 80, 64, 28); p.moveTo(0, 92); p.quadraticCurveTo(-52, 80, -64, 28); p.stroke(); p.fillStyle = main; p.beginPath(); p.moveTo(0, 34); p.bezierCurveTo(-74, 26, -58, -48, -52, -100); p.quadraticCurveTo(-32, -72, -24, -50); p.quadraticCurveTo(-12, -86, 0, -104); p.quadraticCurveTo(12, -86, 24, -50); p.quadraticCurveTo(32, -72, 52, -100); p.bezierCurveTo(58, -48, 74, 26, 0, 34); p.fill(); },
 };
-/** The Pelekanos colours, as the models were painted with them. */
-const ORANGE = new THREE.Color('#ff7a2f'), NAVY = new THREE.Color('#173a5e');
-const painted = new Map<string, THREE.BufferGeometry>(); let side: THREE.Material | null = null, back: THREE.Material | null = null;
+let side: THREE.Material | null = null, back: THREE.Material | null = null;
+
+/** The couple's own firm. */
+const HOME = { emblem: 'pelican', sign: 'PELEKANOS', main: '#ff7a2f', dark: '#173a5e' }; let coat: THREE.MeshStandardMaterial | null = null;
+/** The van is modelled blue with a yellow stripe: this makes it cream, with the stripe in the colour of the firm. */
+function respray(from: THREE.MeshStandardMaterial, b: { main: string }): THREE.MeshStandardMaterial {
+  const img = from.map!.image as ImageBitmap, c = document.createElement('canvas'), p = c.getContext('2d', { willReadFrequently: true })!; c.width = img.width; c.height = img.height; p.drawImage(img, 0, 0); const d = p.getImageData(0, 0, c.width, c.height), a = d.data, n = parseInt(b.main.slice(1), 16), main = [n >> 16, (n >> 8) & 255, n & 255], cream = [244, 239, 228];
+  for (let i = 0; i < a.length; i += 4) { const r = a[i]!, g = a[i + 1]!, u = a[i + 2]!, hi = Math.max(r, g, u), sat = hi ? (hi - Math.min(r, g, u)) / hi : 0; if (sat < 0.25) continue; const blue = u === hi, k = Math.min(1.08, hi / (blue ? 118 : 235)), w = Math.min(1, (sat - 0.25) * 5), to = blue ? cream : main; for (let q = 0; q < 3; q++) a[i + q] = a[i + q]! * (1 - w) + Math.min(255, to[q]! * k) * w; }
+  p.putImageData(d, 0, 0); const map = new THREE.CanvasTexture(c), m = from.clone(); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8; map.wrapS = from.map!.wrapS; map.wrapT = from.map!.wrapT; m.map = map; return m;
+}
 
 function sign(w: number, h: number, draw: (p: Pen) => void): THREE.Material {
   const c = document.createElement('canvas'), p = c.getContext('2d')!; c.width = w; c.height = h; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const paint = () => { p.setTransform(1, 0, 0, 1, 0, 0); p.fillStyle = '#f4efe4'; p.fillRect(0, 0, w, h); draw(p); map.needsUpdate = true; }; paint(); void document.fonts.load('400 100px "Sofia Sans Extra Condensed"', BRAND!.sign).then(paint, () => {}); return new THREE.MeshStandardMaterial({ map, roughness: 0.6 });
+  const paint = () => { p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, w, h); draw(p); map.needsUpdate = true; }; paint(); void document.fonts.load('400 100px "Sofia Sans Extra Condensed"', (BRAND ?? HOME).sign).then(paint, () => {}); return new THREE.MeshStandardMaterial({ map, roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
-/** Couriers borrow a van wherever they are: this turns a Pelekanos model into the local firm's. On the island nothing changes. */
-export function livery(model: THREE.Object3D, van = false) {
-  const b = BRAND; if (!b) return; const main = new THREE.Color(b.main), dark = new THREE.Color(b.dark);
-  model.traverse(o => {
-    if (!(o instanceof THREE.Mesh)) return; const from = o.geometry as THREE.BufferGeometry; if (!from.getAttribute('color')) return; let to = painted.get(from.uuid);
-    if (!to) { to = from.clone(); const a = to.getAttribute('color') as THREE.BufferAttribute, near = (i: number, c: THREE.Color) => Math.abs(a.getX(i) - c.r) + Math.abs(a.getY(i) - c.g) + Math.abs(a.getZ(i) - c.b) < 0.03; for (let i = 0; i < a.count; i++) { const c = near(i, ORANGE) ? main : near(i, NAVY) ? dark : null; if (c) a.setXYZ(i, c.r, c.g, c.b); } painted.set(from.uuid, to); } o.geometry = to;
-  });
-  if (!van) return; const font = (n: number) => `400 ${n}px "Sofia Sans Extra Condensed", Impact, sans-serif`;
-  side ??= sign(1024, 288, p => { p.save(); p.translate(150, 144); p.scale(1.12, 1.12); EMBLEM[b.emblem]!(p, b.main, b.dark); p.restore(); p.textBaseline = 'middle'; p.fillStyle = b.dark; p.font = font(190); p.fillText(b.sign, 300, 122, 690); p.fillStyle = b.main; p.font = font(76); p.fillText('EXPRESS', 304, 236, 500); });
-  back ??= sign(512, 192, p => { p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillStyle = b.dark; p.font = font(120); p.fillText(b.sign, 256, 76, 480); p.fillStyle = b.main; p.font = font(56); p.fillText('EXPRESS', 256, 156, 480); });
-  const put = (m: THREE.Material, w: number, h: number, x: number, y: number, z: number, yaw: number) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = yaw; o.receiveShadow = true; model.add(o); };
-  put(side, 3, 0.84, 1.075, 1.795, -0.85, Math.PI / 2); put(side, 3, 0.84, -1.075, 1.795, -0.85, -Math.PI / 2); put(back, 1.26, 0.47, 0, 1.82, -2.64, Math.PI);
+const face = (n: number) => `400 ${n}px "Sofia Sans Extra Condensed", Impact, sans-serif`, panel = (m: THREE.Material, w: number, h: number, x: number, y: number, z: number, yaw = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = yaw; o.receiveShadow = true; return o; };
+let doors: THREE.MeshStandardMaterial | null = null, top: THREE.Material | null = null, stamp: THREE.Material | null = null;
+/** Paints the doors of a parcel locker in the colour of the firm and puts its name above them. */
+export function locker(model: THREE.Object3D) {
+  const b = BRAND ?? HOME; model.traverse(o => { if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).name !== 'Livery') return; if (!doors) { doors = (o.material as THREE.MeshStandardMaterial).clone(); doors.color.set(b.main).multiplyScalar(2.1); } o.material = doors; });
+  top ??= sign(768, 224, p => { p.save(); p.translate(110, 112); p.scale(0.86, 0.86); EMBLEM[b.emblem]!(p, b.main, '#f4efe4'); p.restore(); p.textBaseline = 'middle'; p.fillStyle = '#f4efe4'; p.font = face(150); p.fillText(b.sign, 220, 120, 520); }); model.add(panel(top, 0.86, 0.25, 0, 2.12, 0.272));
+}
+/** Prints the name of the firm on a parcel. */
+export function label(model: THREE.Object3D) {
+  const b = BRAND ?? HOME; stamp ??= sign(768, 224, p => { p.save(); p.translate(120, 112); p.scale(0.9, 0.9); EMBLEM[b.emblem]!(p, b.main, b.dark); p.restore(); p.textBaseline = 'middle'; p.fillStyle = b.dark; p.font = face(150); p.fillText(b.sign, 236, 120, 500); });
+  for (const s of [1, -1]) model.add(panel(stamp, 0.38, 0.111, -0.05 * s, 0.27, s * 0.2085, s > 0 ? 0 : Math.PI)); return model;
+}
+/** Couriers borrow a van wherever they are: this puts the name and the colours of the local firm on it. */
+export function livery(model: THREE.Object3D) {
+  const b = BRAND ?? HOME; model.traverse(o => { if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'Livery') o.material = coat ??= respray(o.material as THREE.MeshStandardMaterial, b); });
+  side ??= sign(1024, 288, p => { p.save(); p.translate(150, 144); p.scale(1.12, 1.12); EMBLEM[b.emblem]!(p, b.main, b.dark); p.restore(); p.textBaseline = 'middle'; p.fillStyle = b.dark; p.font = face(190); p.fillText(b.sign, 300, 122, 690); p.fillStyle = b.main; p.font = face(76); p.fillText('EXPRESS', 304, 236, 500); });
+  back ??= sign(512, 192, p => { p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillStyle = b.dark; p.font = face(120); p.fillText(b.sign, 256, 76, 480); p.fillStyle = b.main; p.font = face(56); p.fillText('EXPRESS', 256, 156, 480); });
+  const put = (m: THREE.Material, w: number, h: number, x: number, y: number, z: number, yaw: number, lean: number) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.set(-lean, yaw, 0, 'YXZ'); o.receiveShadow = true; model.add(o); };
+  for (const s of [-1, 1]) put(side!, 1.9, 0.534, s * 0.862, 1.43, -0.94, s * Math.PI / 2, 0.19); put(back, 0.95, 0.356, 0, 0.7, -2.6, Math.PI, 0); // they lie on walls that lean inwards
 }

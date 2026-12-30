@@ -14,12 +14,14 @@ import { Parted } from './world/paris/parted.ts';
 import { Calm } from './world/capetown/calm.ts';
 import './entities/kin.ts';
 import { Herd } from './world/nairobi/herd.ts';
+import { Ambience } from './world/ambience.ts';
+import { Penguins } from './world/capetown/penguins.ts';
 import { Stars } from './world/cairo/stars.ts';
 import type { CityEffect } from './world/cityEffect.ts';
 import { Orbit } from './world/orbit.ts';
 import { Tide } from './world/mumbai/tide.ts';
 import { Heights } from './world/dubai/heights.ts';
-import { livery } from './world/livery.ts';
+import { locker } from './world/livery.ts';
 import * as THREE from 'three';
 import { Audio } from './audio/audio.ts';
 import { AirWar } from './combat/airWar.ts';
@@ -87,8 +89,8 @@ export class Game {
     this.scene = d.scene; this.camera = d.camera; this.renderer = d.renderer; this.assets = d.assets; this.world = d.world; this.input = d.input; this.audio = d.audio; lips.level = () => this.audio.mouth(); this.settings = d.settings; this.ui = d.ui;
     this.still = new StillZones(this.scene); this.fx = new Fx(this.scene); this.fx.still = this.still; this.cam = new CameraRig(this); this.combat = new Combat(this); this.aliens = new AlienSystem(this); this.vehicles = new VehicleSystem(this); this.pedestrians = new Pedestrians(this); this.squad = new Squad(this); this.customers = new Customers(this); this.career = new Career(this); this.pickups = new Pickups(this);
     this.steps = new Footsteps(this); this.player = new Hero(this, HeroId.Danae); this.partner = new Hero(this, HeroId.Nikos); this.brain = new PartnerBrain(this); this.human = new PlayerBrain(this); this.hud = new Hud(this); this.voice = new VoiceDirector(this); this.missions = new MissionRunner(this); this.scenes = new Scenes(this); this.air = new AirWar(this); this.war = new WarZone(this); this.deck = new ShipDeck(this); this.heights = DUBAI ? new Heights(this) : null; this.tide = MUMBAI ? new Tide(this) : null; this.orbit = LIFTOFF ? new Orbit(this) : null; this.stars = CAIRO ? new Stars(this) : null; this.herd = NAIROBI ? new Herd(this) : null; this.calm = CAPETOWN ? new Calm(this) : null; this.parted = PARIS ? new Parted(this) : null; this.calls = LONDON ? new Calls(this) : null; this.ceiling = NEWYORK ? new Ceiling(this) : null; this.reach = SANFRANCISCO ? new Reach(this) : null; this.faces = RIO ? new Faces(this) : null; this.cold = ANTARCTICA ? new Cold(this) : null; this.compass = SYDNEY ? new Compass(this) : null; this.memory = TOKYO ? new Memory(this) : null; this.drift = SHANGHAI ? new Drift(this) : null;
-    this.effects = [this.heights, this.tide, this.orbit, this.stars, this.herd, this.calm, this.parted, this.calls, this.ceiling, this.reach, this.faces, this.cold, this.compass, this.memory, this.drift].filter(e => e !== null); this.encounters = new Encounters(this); this.borders = new Borders(this);
-    for (const m of MAILBOXES) { const o = this.assets.model('mailbox'); livery(o); o.position.set(m.x, this.world.height(m.x, m.z), m.z); o.rotation.y = m.yaw; this.scene.add(o); this.world.collision.addCircle(m.x, m.z, 0.5, o.position.y + 2); }
+    this.effects = [this.heights, this.tide, this.orbit, this.stars, this.herd, this.calm, this.parted, this.calls, this.ceiling, this.reach, this.faces, this.cold, this.compass, this.memory, this.drift, CAPETOWN ? new Penguins(this) : null, new Ambience(this)].filter(e => e !== null); this.encounters = new Encounters(this); this.borders = new Borders(this);
+    for (const m of MAILBOXES) { const o = this.assets.model('mailbox'); locker(o); o.position.set(m.x, this.world.height(m.x, m.z), m.z); o.rotation.y = m.yaw; this.scene.add(o); this.world.collision.addCircle(m.x, m.z, 0.56, o.position.y + 2.3); }
     this.marker = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: markerVert, fragmentShader: markerFrag })); this.marker.visible = false; this.scene.add(this.marker);
     this.events.on('alienKilled', e => { this.stats.kills!++; this.addBond(e.by === Source.Player ? 9 : e.by === Source.Partner ? 6 : 2); if (e.by === Source.Player) this.addCash(ALIENS[e.kind as AlienKind]?.cash ?? 10, true); });
     this.events.on('objectDestroyed', e => { if (this.still.release(e.id)) { if (e.id === 'still_tram') this.world.clock?.go(); this.audio.play('overdrive', { rate: 0.7 }); this.fx.shake = Math.max(this.fx.shake, 0.8); } });
@@ -175,7 +177,7 @@ export class Game {
   // ---------- music ----------
   score(song: string) { this.song = song; this.station = 0; this.mix(); }
   cycleRadio() { const n = STATIONS; this.station = (this.station + 1) % n.length; this.hud.toast(`${t('Radio')}: ${t(STATIONS[this.station]!.name)}`); this.mix(); }
-  private mix() { const st = STATIONS[this.station]!.song; this.audio.playMusic(this.failing ? 'farewell' : this.aliens.boss && this.song !== 'finale' ? 'titan' : this.combatHeat > 0 && CALM.has(this.song) ? 'battle' : this.player.vehicle && st ? (st === 'off' ? '' : st) : this.song); }
+  private mix() { const st = STATIONS[this.station]!.song; this.audio.playMusic(this.failing ? 'farewell' : this.air.active ? 'boss' : this.aliens.boss && this.song !== 'finale' ? 'titan' : this.combatHeat > 0 && CALM.has(this.song) ? 'battle' : this.player.vehicle && st ? (st === 'off' ? '' : st) : this.song); }
 
   // ---------- frame ----------
   update(real: number) {
@@ -190,7 +192,7 @@ export class Game {
   private feedback(dt: number) {
     const me = this.player, hot = this.aliens.list.some(a => a.alive && a.pos.distanceTo(me.pos) < 75), before = this.combatHeat > 0; this.combatHeat = hot ? 6 : this.combatHeat - dt; const boss = !!this.aliens.boss; if (before !== this.combatHeat > 0 || boss !== this.boss || me.vehicle || this.station) this.mix(); this.boss = boss;
     this.hurtFx = damp(this.hurtFx, me.health < me.maxHealth * 0.3 ? 0.45 + Math.sin(this.time * 6) * 0.12 : 0, 3, dt); this.renderer.set('hurt', this.hurtFx); this.renderer.set('over', damp(this.renderer.get('over'), this.overdrive > 0 ? 1 : 0, 6, dt)); if (me.health < me.maxHealth * 0.3 && !me.down) this.audio.play('heartbeat', { gap: 0.95, vol: 0.7 });
-    const v = me.vehicle, dive = me.diving && !this.cinematic ? clamp(-me.vel.y / 75, 0, 1.2) : 0, rush = v?.nitro.on && !this.cinematic ? (v.input.hyper ? 1.6 : 1) : dive; this.renderer.set('rush', damp(this.renderer.get('rush'), rush, rush ? 7 : 4, dt)); const jet = v?.spec.air ? v : null; this.audio.setJet(jet ? jet.flight.thrust : dive > 0.05 ? dive * 0.45 : null); if (dive) this.fx.shake = Math.max(this.fx.shake, dive * 0.12); if (v && !jet) this.audio.setEngine(clamp(rush * 0.3 + (Math.abs(v.speed) % 16) / 22 + Math.abs(v.speed) / v.spec.top * 0.45, 0, 1), Math.abs(v.input.throttle), v.spec.bike, v.s.grounded ? v.s.slip - 0.3 : 0); else this.audio.setEngine(null); this.audio.setListener(me.pos, -Math.cos(this.cam.yaw), Math.sin(this.cam.yaw));
+    const v = me.vehicle, dive = me.diving && !this.cinematic ? clamp(-me.vel.y / 75, 0, 1.2) : 0, rush = v?.nitro.on && !this.cinematic ? (v.input.hyper ? 1.6 : 1) : dive; this.renderer.set('rush', damp(this.renderer.get('rush'), rush, rush ? 7 : 4, dt)); const jet = v?.spec.air ? v : null; this.audio.setJet(jet ? jet.flight.thrust : dive > 0.05 ? dive * 0.45 : null, !!jet); if (dive) this.fx.shake = Math.max(this.fx.shake, dive * 0.12); if (v && !jet) this.audio.setEngine(clamp(rush * 0.3 + (Math.abs(v.speed) % 16) / 22 + Math.abs(v.speed) / v.spec.top * 0.45, 0, 1), Math.abs(v.input.throttle), v.motor, v.s.grounded ? v.s.slip - 0.3 : 0); else this.audio.setEngine(null); this.audio.setListener(me.pos, -Math.cos(this.cam.yaw), Math.sin(this.cam.yaw));
     const m = this.missions.goal; this.marker.visible = !!m && m.r > 0 && !this.cinematic; if (m) { const r = Math.min(Math.max(m.r, 1.4), 20); this.marker.position.set(m.x, this.world.collision.perch(m.x, m.z) - 0.3, m.z); this.marker.scale.set(r, r < 3 ? 3.4 : 5, r); ((this.marker.material as THREE.ShaderMaterial).uniforms.t!).value = this.time; } if (!this.cinematic) this.hud.update(dt);
   }
   pauseAudio() { this.audio.setEngine(null); this.audio.setJet(null); this.audio.hush(); }

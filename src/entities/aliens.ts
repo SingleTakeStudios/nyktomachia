@@ -12,22 +12,23 @@ import { domeFrag, domeVert } from '../shaders/index.ts';
 
 interface AlienSpec { model: string; scale: number; health: number; speed: number; radius: number; height: number; fly: number; melee: number; shot: { dmg: number; every: number; burst: number; speed: number; range: number; spread: number; size: number } | null; keep: number; cash: number; clips: { idle: string; walk: string; run: string; attack: string; death: string };
   /** Too big to die quietly: gets a health bar and its own music. */ boss?: string; /** Runs at people and blows up: damage and radius. */ blast?: [dmg: number, r: number]; /** Fades out of sight until it strikes or is hit. */ cloak?: boolean;
-  /** One aimed shot at a time, after `charge` seconds in which its line of fire can be seen. */ beam?: { dmg: number; charge: number; every: number; range: number }; /** Walks straight through houses. */ wade?: boolean; /** Radius of the shield it holds over other aliens. */ ward?: number; tint?: Record<string, [color: number, glow: number]>;
+  /** One aimed shot at a time, after `charge` seconds in which its line of fire can be seen. */ beam?: { dmg: number; charge: number; every: number; range: number }; /** Walks straight through houses. */ wade?: boolean; /** Radius of the shield it holds over other aliens. */ ward?: number; /** Colour of each material, how bright it glows, and in which colour if not its own. */ tint?: Record<string, [color: number, glow: number, light: number]>;
+  /** For long bodies on many legs: how far before and behind the middle they can be hit. In front is the head, their weak point. */ long?: number; /** Metres per second at which the feet of the walk and the run do not slide. */ gait?: [walk: number, run: number];
   /** Metres between footfalls and body weight, a person being 1. Nothing for those that fly. */ tread?: { stride: number; weight: number } }
-type AlienFile = Record<AlienKind, Omit<AlienSpec, 'tint'> & { tint?: Record<string, [color: string, glow: number]> }>;
-export const ALIENS = Object.fromEntries(Object.entries(aliens as unknown as AlienFile).map(([kind, { tint, ...a }]) => [kind, { ...a, ...(tint && { tint: Object.fromEntries(Object.entries(tint).map(([material, [color, glow]]) => [material, [parseInt(color.slice(1), 16), glow]])) }) }])) as Record<AlienKind, AlienSpec>;
+type AlienFile = Record<AlienKind, Omit<AlienSpec, 'tint'> & { tint?: Record<string, [color: string, glow: number, light?: string]> }>;
+const hex = (c: string) => parseInt(c.slice(1), 16);
+export const ALIENS = Object.fromEntries(Object.entries(aliens as unknown as AlienFile).map(([kind, { tint, ...a }]) => [kind, { ...a, ...(tint && { tint: Object.fromEntries(Object.entries(tint).map(([material, [color, glow, light]]) => [material, [hex(color), glow, hex(light ?? color)]])) }) }])) as Record<AlienKind, AlienSpec>;
 /** What a shield leaves of the damage done to the aliens under it. */
 const WARDED = 0.1;
 const DOME = new THREE.SphereGeometry(1, 32, 16), BARREL = new THREE.CylinderGeometry(0.07, 0.13, 2.4, 10).rotateX(Math.PI / 2), COIL = new THREE.TorusGeometry(0.17, 0.045, 6, 14), COIL_SKIN = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 0.4, 2.6) }), GUNMETAL = new THREE.MeshStandardMaterial({ color: 0x1a2430, roughness: 0.4, metalness: 0.6 });
 const domeSkin = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, hit: { value: 0 } }, vertexShader: domeVert, fragmentShader: domeFrag });
-const DARK: Record<string, [number, number]> = { Main: [0x3a2c52, 0], Main2: [0x241c36, 0], Edge: [0x14101f, 0], Material: [0x3a2c52, 0], Eye: [0x3df5e6, 3], 'Material.003': [0x3df5e6, 3], 'Material.001': [0x241c36, 0], 'Material.002': [0x3a2c52, 0], 'Material.004': [0x14101f, 0], Orange: [0xb04dff, 1.5], LightGreen: [0x3df5e6, 2], Eye_White: [0x9ff7ff, 1.4], Alien_Main: [0x5b2f86, 0], Alien_Secondary: [0x2f8a4a, 0.12] };
 
 export class Alien {
   readonly pos = new THREE.Vector3(); readonly vel = new THREE.Vector3(); readonly rig: Rig; readonly kind: AlienKind; readonly spec: AlienSpec;
-  health: number; yaw = 0; alive = true; dying = 0; wave = ''; /** Damage done to it while its time stood still, and by whom. */ owed = 0; owedBy: Source = Source.None; private cool: number; private burst = 0; private windup = 0; private strafe = Math.random() < 0.5 ? 1 : -1; private think = 0; private sees = false; private stuck = 0; private alt: number; private foe: Foe | null = null; private pace = 0; /** 1 in plain sight, 0 gone. */ seen = 1; /** Seconds until it goes off, once it is close enough. */ private fuse = 0; private charge = 0; private aim = new THREE.Vector3(); readonly dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
+  health: number; yaw = 0; alive = true; dying = 0; wave = ''; /** Damage done to it while its time stood still, and by whom. */ owed = 0; owedBy: Source = Source.None; private cool: number; private burst = 0; private windup = 0; private strafe = Math.random() < 0.5 ? 1 : -1; private think = 0; private sees = false; private stuck = 0; private alt: number; private foe: Foe | null = null; private pace = 0; /** 1 in plain sight, 0 gone. */ seen = 1; /** Seconds until it goes off, once it is close enough. */ private fuse = 0; private charge = 0; /** Seconds it stands still to shoot. */ private brace = 0; private aim = new THREE.Vector3(); readonly dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   constructor(game: Game, kind: AlienKind, x: number, z: number) {
     this.kind = kind; this.spec = ALIENS[kind]; this.health = this.spec.health * game.difficulty.alienHealth; this.cool = 0.8 + Math.random() * 2;
-    this.rig = new Rig(game.assets, this.spec.model, game.assets.animations(this.spec.model), this.spec.scale, (n, m) => { const c = this.spec.tint?.[n] ?? DARK[n]; if (this.spec.cloak) { m.transparent = true; m.depthWrite = true; } if (c) { m.color.set(c[0]); if (c[1]) { m.emissive.set(c[0]); m.emissiveIntensity = c[1]; } } else if (kind === AlienKind.Brute) m.color.set(0xb06a8a); });
+    this.rig = new Rig(game.assets, this.spec.model, game.assets.animations(this.spec.model), this.spec.scale, (n, m) => { const c = this.spec.tint?.[n]; if (this.spec.cloak) { m.transparent = true; m.depthWrite = true; } if (c) { m.color.set(c[0]); if (c[1]) { m.emissive.set(c[2]); m.emissiveIntensity = c[1]; if (c[1] < 1) m.emissiveMap ??= m.map; /* a faint shine of the skin itself, to be seen at night */ } } });
     this.alt = this.spec.fly ? this.spec.fly * (0.75 + Math.random() * 0.5) : 0; this.pos.set(x, game.world.height(x, z) + this.alt, z); game.scene.add(this.rig.root);
     if (this.spec.ward) { this.dome = new THREE.Mesh(DOME, domeSkin()); this.dome.scale.setScalar(this.spec.ward); this.dome.renderOrder = 3; this.rig.root.add(this.dome); }
     if (this.spec.beam) { const gun = new THREE.Group(), b = new THREE.Mesh(BARREL, GUNMETAL); b.castShadow = true; gun.add(b); for (const z of [-0.5, 0, 0.5, 1]) { const c = new THREE.Mesh(COIL, COIL_SKIN); c.position.z = z; gun.add(c); } gun.position.set(0, this.spec.height * 0.72, 0.9); this.rig.root.add(gun); }
@@ -39,17 +40,21 @@ export class Alien {
   aimPoint(out: THREE.Vector3) { return out.copy(this.pos).setY(this.pos.y + this.spec.height * (this.spec.boss ? 0.68 : 0.62)); }
   /** Ray vs upright capsule approximated by a cylinder; returns distance and whether it was a weak-point hit. */
   hitTest(o: THREE.Vector3, d: THREE.Vector3, max: number): { t: number; weak: boolean } | null {
-    const dx = this.pos.x - o.x, dz = this.pos.z - o.z, hl = d.x * d.x + d.z * d.z || 1e-6, t = (dx * d.x + dz * d.z) / hl;
+    const l = this.spec.long, r = this.spec.radius; if (!l) return this.drum(o, d, max, 0, r);
+    const head = this.drum(o, d, max, l, r * 0.62, 0.62), rest = this.drum(o, d, max, 0, r) ?? this.drum(o, d, max, -l, r * 0.75); return head && (!rest || head.t <= rest.t) ? { t: head.t, weak: true } : rest && { t: rest.t, weak: false };
+  }
+  private drum(o: THREE.Vector3, d: THREE.Vector3, max: number, ahead: number, r: number, top = 1): { t: number; weak: boolean } | null {
+    const px = this.pos.x + Math.sin(this.yaw) * ahead, pz = this.pos.z + Math.cos(this.yaw) * ahead, dx = px - o.x, dz = pz - o.z, hl = d.x * d.x + d.z * d.z || 1e-6, t = (dx * d.x + dz * d.z) / hl;
     if (t < 0 || t > max) return null;
-    const cx = o.x + d.x * t - this.pos.x, cz = o.z + d.z * t - this.pos.z, r = this.spec.radius, m2 = cx * cx + cz * cz; if (m2 > r * r) return null;
-    const te = Math.max(0, t - Math.sqrt((r * r - m2) / hl)), y = o.y + d.y * te - this.pos.y; return y > -0.2 && y < this.spec.height ? { t: te, weak: y > this.spec.height * 0.66 } : null;
+    const cx = o.x + d.x * t - px, cz = o.z + d.z * t - pz, m2 = cx * cx + cz * cz; if (m2 > r * r) return null;
+    const te = Math.max(0, t - Math.sqrt((r * r - m2) / hl)), y = o.y + d.y * te - this.pos.y; return y > -0.2 && y < this.spec.height * top ? { t: te, weak: y > this.spec.height * 0.66 } : null;
   }
 
   update(g: Game, dt: number): boolean {
     const s = this.spec, r = this.rig;
     if (!this.alive) {
       this.dying += dt; if (s.fly) { this.vel.y -= 14 * dt; this.pos.y = Math.max(g.world.height(this.pos.x, this.pos.z), this.pos.y + this.vel.y * dt); }
-      r.root.position.copy(this.pos); if (this.dying > 2.4) r.root.position.y -= (this.dying - 2.4) * 1.2; r.update(dt); return this.dying < 4;
+      if (!r.has(s.clips.death)) r.topple(Math.min(1, this.dying / 0.7), s.radius, !!s.long); r.root.position.copy(this.pos); if (this.dying > 2.4) r.root.position.y -= (this.dying - 2.4) * 1.2; r.update(dt); return this.dying < 4;
     }
     const think = (this.think -= dt) <= 0; if (think || !this.foe || this.foe.down) this.foe = g.nearestFoe(this.pos, this.wave !== '');
     const foe = this.foe, t = foe.eye(), dx = t.x - this.pos.x, dz = t.z - this.pos.z, d = Math.hypot(dx, dz) || 1, face = Math.atan2(dx, dz);
@@ -64,6 +69,7 @@ export class Alien {
     if (CITY && this.wave && !s.boss && !g.world.deck && !(g.world.collision.roofs && this.pos.y > g.world.height(this.pos.x, this.pos.z) + 3)) this.rescue(g, d, dt);
     if (this.stuck > 0.4) { const mm = mx; mx = mz * this.strafe; mz = -mm * this.strafe; }
     if (this.windup > 0 && s.melee && !s.shot) speed *= 0.3;
+    if ((this.brace -= dt) > 0) speed *= 0.2;
     if (g.world.collision.sea > 0 && !s.fly && !g.world.deck && g.world.collision.depth(this.pos.x, this.pos.z) > 0.6) speed *= 0.6; // they wade, too
     this.vel.x = damp(this.vel.x, mx * speed, 5, dt); this.vel.z = damp(this.vel.z, mz * speed, 5, dt); const bx = this.pos.x, bz = this.pos.z;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; let ground = Math.max(g.world.collision.floor(this.pos.x, this.pos.z, this.pos.y), s.fly ? 0 : -1); if (g.world.collision.roofs) { if (s.fly) { if (d < 80) ground = Math.max(ground, g.player.pos.y - 1); } else if (ground < this.pos.y - 0.7) ground = Math.max(ground, this.pos.y - 9 * dt); } // they float down from a roof, and drones follow up to it
@@ -74,7 +80,7 @@ export class Alien {
 
     this.cool -= dt;
     if (s.shot && this.sees && d < s.shot.range && this.cool <= 0) {
-      if (this.burst === 0) { this.burst = s.shot.burst; r.once(s.clips.attack, 1.4, 0.45); }
+      if (this.burst === 0) { this.burst = s.shot.burst; if (s.long) { r.once(s.clips.attack, 2, 1.1); this.brace = 1.1; } else r.once(s.clips.attack, 1.4, 0.45); }
       const lead = foe.vehicle ? 0.8 : 0.35, ft = d / s.shot.speed, vx = foe.vehicle ? foe.vehicle.s.vx : foe.vel.x, vz = foe.vehicle ? foe.vehicle.s.vz : foe.vel.z;
       const from = this.aimPoint(new THREE.Vector3()).addScaledVector(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), s.radius + 0.3), dir = new THREE.Vector3(t.x + vx * ft * lead, t.y - 0.35, t.z + vz * ft * lead).sub(from).normalize();
       dir.x += (Math.random() - 0.5) * s.shot.spread * 2; dir.y += (Math.random() - 0.5) * s.shot.spread; dir.z += (Math.random() - 0.5) * s.shot.spread * 2;
@@ -85,7 +91,7 @@ export class Alien {
     if (this.windup > 0) { const w = this.windup; this.windup -= dt; if (w > 0.5 && this.windup <= 0.5 && d < s.radius + 2.6) { if (foe.vehicle) g.vehicles.damage(foe.vehicle, s.melee * 1.3); foe.hurt(s.melee * (foe.vehicle ? 0.3 : 1)); if (!foe.vehicle) { foe.vel.x += ux * 9; foe.vel.z += uz * 9; } g.fx.shake += 0.5; g.audio.play('crash', { at: this.pos, vol: 0.6 }); } }
     if (s.blast) this.burstNear(g, d, dt); if (s.beam) this.lance(g, foe, d, dt); if (s.cloak) this.cloak(g, d, dt);
     if (this.dome) { const u = this.dome.material.uniforms; u.t!.value = g.time; u.hit!.value = Math.max(0, u.hit!.value - dt * 3); }
-    const sp = Math.hypot(this.vel.x, this.vel.z); r.play(sp < 0.5 ? s.clips.idle : sp > s.speed * 0.8 && !s.fly ? s.clips.run : s.clips.walk, 0.2, clamp(sp / s.speed, 0.6, 1.4));
+    const sp = Math.hypot(this.vel.x, this.vel.z); const fast = sp > s.speed * 0.8 && !s.fly; r.play(sp < 0.5 ? s.clips.idle : fast ? s.clips.run : s.clips.walk, 0.2, sp < 0.5 ? 1 : s.gait ? clamp(sp / s.gait[fast ? 1 : 0], 0.3, 3) : clamp(sp / s.speed, 0.6, 1.4));
     const tread = s.tread; if (tread && sp > 0.5 && (this.pace -= sp * dt) < 0) { this.pace = tread.stride; g.steps.fall(this.pos, { force: clamp(sp / s.speed, 0.2, 1), weight: tread.weight }); }
     r.root.position.copy(this.pos); r.root.rotation.y = this.yaw; r.update(dt); return true;
   }
@@ -156,8 +162,8 @@ export class AlienSystem {
     if (!a.alive) return;
     if (!a.spec.ward && amount < 1e4) { const w = this.wardOver(a); if (w) { amount *= WARDED; w.dome!.material.uniforms.hit!.value = 1; this.game.audio.play('ward', { at: a.pos, vol: 0.5, gap: 0.09 }); if (byPlayer && !this.game.tips.has('ward')) { this.game.tips.add('ward'); this.game.hud.hint(t('A Warden is shielding them. Shoot it down first: it floats above the dome.')); } } }
     a.health -= amount; a.rig.hitFlash(); a.reveal();
-    if (a.health > 0) { if (a.kind === AlienKind.Grunt && Math.random() < 0.25) a.rig.once('HitReact', 1.4, 0.3); return; }
-    a.alive = false; a.vel.set(0, 2, 0); a.rig.release(); a.rig.once(a.spec.clips.death, 1, 1e9); this.game.audio.play('alien_die', { at: a.pos, rate: a.spec.boss ? 0.4 : a.kind === AlienKind.Brute ? 0.65 : a.kind === AlienKind.Mite ? 1.9 : 1 }); a.dome?.removeFromParent(); a.rig.fade(1);
+    if (a.health > 0) { if (!a.spec.boss && Math.random() < 0.25) a.rig.once('HitReact', 1.4, 0.3); return; }
+    a.alive = false; a.vel.set(0, 2, 0); a.rig.release(); a.rig.once(a.spec.clips.death, a.kind === AlienKind.Brute ? 1.8 : 1, 1e9); this.game.audio.play('alien_die', { at: a.pos, rate: a.spec.boss ? 0.4 : a.kind === AlienKind.Brute ? 0.65 : a.kind === AlienKind.Mite ? 1.9 : 1 }); a.dome?.removeFromParent(); a.rig.fade(1);
     if (a.spec.blast) { if (amount < 1e4) this.game.combat.explode(a.aimPoint(new THREE.Vector3()), a.spec.blast[1], a.spec.blast[0], false, true); a.dying = 3.9; a.rig.root.visible = false; } else if (a.spec.boss || a.spec.fly || a.kind === AlienKind.Walker || a.kind === AlienKind.Lancer) this.game.combat.explode(a.aimPoint(new THREE.Vector3()), a.kind === AlienKind.Colossus ? 15 : a.spec.boss ? 9 : 3, 0, byPlayer, true);
     this.game.events.emit('alienKilled', { kind: a.kind, pos: a.pos, by });
   }

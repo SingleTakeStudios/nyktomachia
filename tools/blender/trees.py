@@ -1,7 +1,5 @@
-"""Grows the trees: bark-covered limbs carrying cards of photographed leaves, and a flat picture of each tree for the distance.
+"""What downloads.py needs for its trees: cards of leaves, and a flat picture of a tree for the distance (<name>_far.glb, material "Far": three crossed pictures of the same tree).
 
-Usage: blender -b --factory-startup -P trees.py -- <card dir from tools/textures/leaves.py> <out dir> [name ...]
-Writes <name>.glb (materials "Bark" and "Leaf") and <name>_far.glb (material "Far": three crossed pictures of the same tree).
 Leaf normals point away from the middle of the crown, so a crown shades like one round thing instead of a pile of paper.
 """
 import bpy, math, os, random, sys
@@ -67,67 +65,6 @@ def material(name, tex, emit=False):
     return m
 
 
-# ---------- species ----------
-def crown(t, limbs, leaf, centre, squash, per, size, tips=.35):
-    """Sets cards along the outer part of every limb."""
-    w, h = size
-    for pts, _ in limbs:
-        n = len(pts) - 1
-        for i in range(per):
-            k = tips + (1 - tips) * (i + t.r.random()) / per; a = min(n - 1, int(k * n)); p = pts[a].lerp(pts[a + 1], k * n - a); d = (pts[a + 1] - pts[a]).normalized(); out = (p - centre).normalized()
-            t.card(p, d * .5 + out * .7 + Vector([t.r.gauss(0, .45) for _ in range(3)]), w * t.r.uniform(.8, 1.15), h * t.r.uniform(.8, 1.15), centre, squash=squash)
-        t.card(pts[-1], (pts[-1] - pts[-2]), w, h, centre, squash=squash)
-
-
-def spread(t, start, count, length, angle, r, steps=5, wander=.13, lift=.07, depth=1, kids=3, sides=6):
-    """Limbs from a fork, each of which forks again."""
-    out = []
-    for i in range(count):
-        a = (i + t.r.uniform(-.3, .3)) / count * math.tau; e = angle * t.r.uniform(.75, 1.2); d = Vector((math.cos(a) * math.sin(e), math.sin(a) * math.sin(e), math.cos(e))); L = length * t.r.uniform(.8, 1.15); pts, d = t.path(start, d, L, steps, wander, lift); t.limb(pts, r, r * .35, sides)
-        if depth:
-            for j in range(kids):
-                k = .45 + .5 * (j + t.r.random()) / kids; n = int(k * steps); p = pts[n]; b = (pts[min(steps, n + 1)] - pts[max(0, n - 1)]).normalized(); side = Quaternion(b, t.r.uniform(0, math.tau)) @ b.orthogonal().normalized(); q, qd = t.path(p, b * .7 + side, L * .55 * t.r.uniform(.8, 1.2), 3, wander, lift); t.limb(q, r * .38, r * .12, 4); out.append((q, qd))
-        out.append((pts, d))
-    return out
-
-
-def olive():
-    t = Tree(11); c = Vector((.1, 0, 3.5)); trunk, _ = t.path(Vector((0, 0, -.3)), Vector((.18, .05, 1)), 1.9, 5, .13, .02); t.limb(trunk, .36, .24, 10, .22); l = spread(t, trunk[-1], 4, 2.2, .8, .15, kids=3); crown(t, l, "olive", c, (2.6, 2.6, 1.9), 13, (1.4, 1.4), .25); return t, "bark_willow", "olive"
-
-
-def broadleaf():
-    t = Tree(5); c = Vector((0, 0, 5.4)); trunk, _ = t.path(Vector((0, 0, -.3)), Vector((.03, .02, 1)), 3.1, 5, .04, .05); t.limb(trunk, .34, .24, 10, .2); l = spread(t, trunk[-1], 5, 3.1, .72, .15, kids=3); l += spread(t, trunk[-2], 3, 2.6, 1.05, .1, kids=2); crown(t, l, "broadleaf", c, (3, 3, 2.7), 9, (1.8, 1.8), .3); return t, "bark_platanus", "broadleaf"
-
-
-def pine():
-    """Aleppo pine: a bare leaning trunk and an open, layered top."""
-    t = Tree(23); c = Vector((.4, 0, 6.6)); trunk, _ = t.path(Vector((0, 0, -.3)), Vector((.1, .04, 1)), 8.2, 9, .045, .04); t.limb(trunk, .3, .07, 9, .14)
-    l = []
-    for i in range(17): k = .4 + .58 * i / 16; n = int(k * 9); p = trunk[n].lerp(trunk[min(9, n + 1)], k * 9 - n); a = i * 2.4; L = 2.9 * (1 - ((k - .55) / .62) ** 2 * .8) * t.r.uniform(.8, 1.15); q, d = t.path(p, Vector((math.cos(a), math.sin(a), .22 + k * .35)), L, 4, .1, .06); t.limb(q, .085 * (1.3 - k), .02, 5); l.append((q, d))
-    l.append((trunk[-3:], UP)); crown(t, l, "pine", c, (2.8, 2.8, 2.6), 14, (1.65, 1.65), .25); return t, "pine_bark", "pine"
-
-
-def cypress():
-    """Italian cypress: a green flame of upright sprays."""
-    t = Tree(7); H = 9.2; t.limb([Vector((0, 0, -.3)), Vector((0, 0, 1)), Vector((.03, 0, 4)), Vector((0, 0, H * .93))], .17, .03, 8, .08); c = Vector((0, 0, 4))
-    for i in range(150):
-        k = i / 149; z = .45 + k * (H - 1.6); r = .78 * math.sin(math.pi * min(1, .2 + k * .82)) ** .75 * t.r.uniform(.45, 1); a = i * 2.39996; o = Vector((math.cos(a), math.sin(a), 0)); t.card(Vector((o.x * r * .75, o.y * r * .75, z)), UP + o * .2, .82, 1.45, Vector((0, 0, z - .1)), roll=t.r.uniform(-.7, .7) + (0 if i % 2 else 1.57))
-    t.card(Vector((0, 0, H - 1.4)), UP, .5, 1.6, c, roll=0); t.card(Vector((0, 0, H - 1.4)), UP, .5, 1.6, c, roll=1.57); return t, "bark_willow", "cypress"
-
-
-def palm():
-    """Cretan date palm."""
-    t = Tree(3); trunk, d = t.path(Vector((0, 0, -.3)), Vector((.1, .03, 1)), 6.9, 8, .02, .03); t.limb(trunk, .23, .17, 10, .16, 1.1); top = trunk[-1]
-    for i in range(34): k = i / 33; a = i * 2.39996; e = .22 + k * 1.75; t.card(top + Vector((math.cos(a), math.sin(a), 0)) * .08, Vector((math.cos(a) * math.sin(e), math.sin(a) * math.sin(e), math.cos(e))), 1.05, t.r.uniform(2.5, 3.2), top - UP * .9, roll=0, bend=-(1.15 - k * .55), cut=4, squash=(1, 1, .8))
-    return t, "palm_tree_bark", "palm"
-
-
-def bush():
-    t = Tree(9); c = Vector((0, 0, .1))
-    for i in range(30): a = i * 2.39996; e = .15 + 1.15 * (i / 29) ** .8; o = Vector((math.cos(a) * math.sin(e), math.sin(a) * math.sin(e), math.cos(e))); t.card(Vector((o.x * .22, o.y * .22, -.06)), o, .95 * t.r.uniform(.8, 1.1), 1.02 * t.r.uniform(.75, 1.1), c)
-    return t, None, "bush"
-
-
 def far(name, obs):
     """Photographs the tree from three sides without sunlight, and puts the pictures on crossed planes."""
     sc = bpy.context.scene; lo = Vector((1e9,) * 3); hi = -lo
@@ -154,8 +91,3 @@ def far(name, obs):
 
 
 def export(name): bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_format='GLB', export_yup=True, export_apply=True, export_image_format='WEBP', export_image_quality=82)
-
-
-for fn in (olive, broadleaf, pine, cypress, palm, bush):
-    if ONLY and fn.__name__ not in ONLY: continue
-    bpy.ops.wm.read_factory_settings(use_empty=True); t, bark, leaf = fn(); obs = t.build(fn.__name__, bark, leaf); export(fn.__name__); print(f"[tree] {fn.__name__:10s} {2 * len(t.bf) + 2 * len(t.lf)} tris", flush=True); far(fn.__name__, obs)

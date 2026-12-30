@@ -1,4 +1,6 @@
 import { Action, AlienKind, DeckPlace, MarkerKind, Source, Supply } from '../core/enums.ts';
+import { label } from '../world/livery.ts';
+import { ERRANDS, errandKey, gpuBox, type Errand } from './errands.ts';
 import { perks } from './gifts.ts';
 import { PLATFORM } from '../world/dubai/layout.ts';
 import * as THREE from 'three';
@@ -20,7 +22,7 @@ const PEACE: Recipient[] = [{ model: 'ped_green_f', role: 'civ_f', line: 'd_vill
 const WAR: Recipient[] = [{ model: 'ped_hoodie_f', role: 'civ_f', line: 'c_thanks', hello: 'g_wf' }, { model: 'ped_jacket_m', role: 'civ_m', line: 'd_redzone', hello: 'g_wm' }];
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
 export interface Marker { x: number; z: number; /** Height above the sea; on the ground without it. */ y?: number; r: number; kind: MarkerKind }
-interface Job { x: number; z: number; pay: number; left: number; to: Recipient }
+interface Job { x: number; z: number; pay: number; left: number; to: Recipient; errand?: Errand; met?: boolean }
 const S = site('landing');
 
 /** Seconds before Lali says it plainly. */ const ASK = 80;
@@ -120,7 +122,8 @@ export class MissionRunner {
 
   update(dt: number) {
     this.jobs(dt); const m = this.mission;
-    if (!this.active) { const met = this.game.encounters.markers; if (!m || met.length) { this.markers = met; return; } if (!m.start) return; this.markers = [{ x: m.start!.at[0], z: m.start!.at[1], r: 5, kind: MarkerKind.Start }]; if (!this.job && this.near(m.start!.at, 6) && !this.game.cinematic && !this.game.player.down && !this.game.ui.open) this.begin(); return; }
+    if (!this.active) { const met = this.game.encounters.markers; if (met.length) { this.markers = met; return; } const side = this.errand; if (side) this.offer(dt, side); if (m && !m.start) return;
+      this.markers = [...(m ? [{ x: m.start!.at[0], z: m.start!.at[1], r: 5, kind: MarkerKind.Start }] : []), ...(side ? [{ x: side.from[0], z: side.from[1], r: 5, kind: MarkerKind.Job }] : [])]; if (!m) return; if (!this.job && this.near(m.start!.at, 6) && !this.game.cinematic && !this.game.player.down && !this.game.ui.open) this.begin(); return; }
     const s = this.current!, g = this.game; this.t += dt;
     if (this.timer > 0 && (this.timer -= dt) <= 0 && s.do !== 'defend') { this.fail(t(s.do === 'escape' ? 'Caught in the blast' : 'Too late. The parcel is cold.')); return; }
     if ('lines' in s && s.lines && !this.lineSaid && s.do !== 'destroy' && s.do !== 'airstrike' && this.t > (s.do === 'waves' ? 5 : 4)) { this.lineSaid = true; g.voice.say(s.lines); }
@@ -167,10 +170,10 @@ export class MissionRunner {
   }
 
   get objective(): string {
-    if (this.job) return t('Side job: deliver the parcel'); const m = this.mission; if (!this.active) return this.waiting ? t('Jump out where you want to land') : this.game.encounters.objective || t(m ? m.start?.text ?? '' : this.game.won ? 'The sun is back. The unofficial army still holds the walls: shoot down its motherships, or take jobs at the drop boxes.' : (!this.game.borders.fleet.door && SPEC.text.open) || SPEC.text.shut); if (!m) return ''; const s = this.current;
+    if (this.job) return t(this.job.errand?.text ?? 'Side job: deliver the parcel'); const m = this.mission; if (!this.active && !this.waiting && this.errand && this.goal?.kind === MarkerKind.Job) return t(this.errand.wait); if (!this.active) return this.waiting ? t('Jump out where you want to land') : this.game.encounters.objective || t(m ? m.start?.text ?? '' : this.game.won ? 'The sun is back. The unofficial army still holds the walls: shoot down its motherships, or take jobs at the drop boxes.' : (!this.game.borders.fleet.door && SPEC.text.open) || SPEC.text.shut); if (!m) return ''; const s = this.current;
     return s && 'text' in s ? this.asking && 'ask' in s ? `${t(s.text)}  ${t(this.asking === 'warm' ? 'Warmer' : 'Colder')}` : s.do === 'deliver' && !this.game.player.vehicle && this.carried ? `${t(s.text)} ${t('(walk it to the door)')}` : s.do === 'destroy' ? `${t(s.text)} (${this.destroyed}/3)` : s.do === 'sabotage' ? `${t(s.text)} (${s.ids.filter(i => this.game.flags.has(i)).length}/3)` : s.do === 'airstrike' ? `${t(s.text)}${this.game.air.tally}` : t(s.text) : '';
   }
-  get goal(): Marker | null { if (this.job) return { x: this.job.x, z: this.job.z, r: 2, kind: MarkerKind.Job }; const p = this.game.player.pos; let b: Marker | null = null, bd = Infinity; for (const m of this.markers) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; b = m; } } return b; }
+  get goal(): Marker | null { if (this.job) return { x: this.job.x, z: this.job.z, r: 2, kind: MarkerKind.Job }; const p = this.game.player.pos; let b: Marker | null = null, bd = Infinity; for (const m of this.markers) { const near = Math.hypot(m.x - p.x, m.z - p.z), d = m.kind === MarkerKind.Job && near > 90 ? near + 1e6 : near; if (d < bd) { bd = d; b = m; } } return b; }
   /** Scripted fights bring their own enemies, so roaming patrols stay out of them. */
   get setPiece() { const d = this.current?.do; return this.active && (d === 'waves' || d === 'defend' || d === 'airstrike' || d === 'land' || this.game.deck.on); }
   get showCondition() { return this.job !== null || (this.current?.do === 'deliver' && (this.current.tip ?? 0) > 0); }
@@ -198,10 +201,21 @@ export class MissionRunner {
     for (let i = 0; i < 40; i++) { const t = TOWNS[Math.floor(Math.random() * TOWNS.length)]!; spot = doorstep(t.id, Math.floor(Math.random() * t.cols), Math.floor(Math.random() * t.rows)); d = Math.hypot(spot[0] - p.x, spot[1] - p.z); if (d > 350 && d < 3800) break; }
     this.job = { x: spot[0], z: spot[1], pay: Math.round(40 + d * 0.06) * (g.invaded ? 2 : 1), left: 50 + d / 15, to: pick(g.invaded ? WAR : PEACE) }; this.condition = 100; if (!g.vehicles.byTag('van')) g.callVehicle('van'); return t('Job accepted: {pay} for a delivery {km} km away.', { pay: euros(this.job.pay), km: (d / 1000).toFixed(1) });
   }
+  /** The side delivery that waits in this city, if there is one left. */
+  get errand(): Errand | undefined { return this.job || this.active || this.hold ? undefined : ERRANDS.find(e => e.region === REGION && this.index >= e.after && !this.game.stats[errandKey(e)]); }
+  private called = new Set<string>(); private calm = 0;
+  /** Tells the couple about it once, in a quiet moment, and starts it when they come for the parcel. */
+  private offer(dt: number, e: Errand) {
+    const g = this.game; if (g.cinematic || g.player.down || g.ui.open) return;
+    if (!this.called.has(e.id)) { this.calm = g.voice.talking || g.air.flying ? 0 : this.calm + dt; if (this.calm > 6) { this.called.add(e.id); g.voice.say([e.call]); g.hud.toast(t(e.wait), 'good'); } }
+    if (!this.near(e.from, 6)) return; this.called.add(e.id); g.voice.drop(e.call);
+    this.job = { x: e.to[0], z: e.to[1], pay: e.pay, left: e.seconds, to: e.who, errand: e }; this.condition = 100; if (!g.vehicles.byTag('van')) g.callVehicle('van'); g.hud.banner(t(e.title), t(e.brief)); g.voice.say(e.start);
+  }
   private jobs(dt: number) {
-    const j = this.job, g = this.game; if (!j) return; j.left -= dt; if (this.near([j.x, j.z], 150)) g.customers.expect(j.to, j.x, j.z, Math.PI); this.timer = Math.max(0, j.left); this.carry('parcel', !g.player.vehicle && this.near([j.x, j.z], 70));
+    const j = this.job, g = this.game; if (!j) return; j.left -= dt; if (this.near([j.x, j.z], 150)) g.customers.expect(j.to, j.x, j.z, Math.PI); this.timer = Math.max(0, j.left); this.carry(j.errand?.item ?? 'parcel', !g.player.vehicle && !g.player.down && this.near([j.x, j.z], 70));
+    if (j.errand && !j.met && this.near([j.x, j.z], 260)) { j.met = true; if (g.invaded) { const p = g.player.pos, d = Math.hypot(j.x - p.x, j.z - p.z) || 1, k = Math.min(70, d) / d; this.spawnWave(j.errand.ambush.wave, p.x + (j.x - p.x) * k, p.z + (j.z - p.z) * k, 'errand'); g.voice.say([j.errand.ambush.line]); } }
     if (j.left <= 0) { this.job = null; this.dropItem(); this.timer = 0; g.audio.play('fail', { vol: 0.6 }); g.hud.toast(t('Job expired'), 'bad'); return; }
-    if (this.near([j.x, j.z], 2) && !g.player.vehicle && g.customers.reach(j.x, j.z)) { const pay = Math.round(j.pay * (0.3 + 0.7 * (this.condition / 100)) * (1 + Math.min(0.5, j.left / 120))); this.job = null; this.timer = 0; this.handOver(j.x, j.z); g.addCash(pay); g.audio.play('deliver'); g.player.rig.once('Interact', 1.4, 0.7); g.hud.toast(t('Side job done: {pay}', { pay: euros(pay) }), 'good'); g.events.emit('delivery', { tip: pay }); g.save(); }
+    if (this.near([j.x, j.z], 2) && !g.player.vehicle && g.customers.reach(j.x, j.z)) { const pay = Math.round(j.pay * (0.3 + 0.7 * (this.condition / 100)) * (1 + Math.min(0.5, j.left / 120))); this.job = null; this.timer = 0; if (j.errand) { g.voice.drop(...j.errand.start, j.errand.ambush.line); g.stats[errandKey(j.errand)] = 1; } this.handOver(j.x, j.z); if (j.errand) g.voice.say(j.errand.end); g.addCash(pay); g.audio.play('deliver'); g.player.rig.once('Interact', 1.4, 0.7); g.hud.toast(t('Side job done: {pay}', { pay: euros(pay) }), 'good'); g.events.emit('delivery', { tip: pay }); g.save(); }
   }
 
   /** Flying over a place is not being there. */
@@ -221,7 +235,7 @@ export class MissionRunner {
   private board(w: Wave, id: string) { let i = 0; for (const [k, c] of Object.entries(w)) for (let j = 0; j < c; j++, i++) { const fly = ALIENS[k as AlienKind].fly > 0, a = (i * 2.4) % 6.28; this.game.aliens.spawn(k as AlienKind, PLATFORM.x + (fly ? Math.sin(a) * 20 : (i % 2 ? 1 : -1) * (6 + (i % 3) * 2)), PLATFORM.z + (fly ? 12 + (i % 3) * 5 : (i % 3) * 2.4 - 2.4), id, false); } this.game.audio.play('alien_call', { vol: 0.5 }); }
   private stop = 0;
   private carry(item: string, on: boolean) {
-    const r = this.game.player.rig; if (on && this.carried?.parent !== r.root) { this.dropItem(); this.carried = item === 'letter' ? envelope() : this.game.assets.model(item); this.carried.position.set(0, 0.92, 0.42); this.carried.scale.setScalar(item === 'beacon' ? 0.62 : item === 'letter' ? 1 : 0.7); r.load = new THREE.Box3().setFromObject(this.carried).getSize(new THREE.Vector3()).x / 2; r.root.add(this.carried); r.carrying = true; } else if (!on && this.carried) this.dropItem();
+    const r = this.game.player.rig; if (on && this.carried?.parent !== r.root) { this.dropItem(); this.carried = item === 'letter' ? envelope() : item === 'gpu' ? gpuBox() : item === 'parcel' ? label(this.game.assets.model(item)) : this.game.assets.model(item); this.carried.position.set(0, 0.92, 0.42); this.carried.scale.setScalar(item === 'beacon' ? 0.62 : item === 'letter' || item === 'gpu' ? 1 : 0.7); r.load = new THREE.Box3().setFromObject(this.carried).getSize(new THREE.Vector3()).x / 2; r.root.add(this.carried); r.carrying = true; } else if (!on && this.carried) this.dropItem();
   }
   /** Gives whatever is being carried to the person at the door. */
   private handOver(x: number, z: number) { const i = this.carried; this.carried = null; this.dropItem(); this.game.customers.deliver(i, x, z); }
@@ -229,7 +243,7 @@ export class MissionRunner {
 }
 /** What the band van carries on its roof: four horns and a row of lamps. */
 export function loudspeakers(): THREE.Object3D {
-  const g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0xc89a3a, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }), y = 2.35;
+  const g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0xc89a3a, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }), y = 1.93;
   for (const [x, z, turn] of [[-0.55, 0.9, 0], [0.55, 0.9, 0], [-0.55, -1.2, Math.PI], [0.55, -1.2, Math.PI]] as const) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.07, 0.85, 20, 1, true).rotateX(Math.PI / 2), brass); h.position.set(x, y + 0.4, z); h.rotation.y = turn; h.castShadow = true; g.add(h); }
   [0xff4d4d, 0xffc83d, 0x4fd6ff, 0x7be36b, 0xff7ad9].forEach((c, i) => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6) })); l.position.set((i - 2) * 0.34, y + 0.12, 1.45); g.add(l); }); return g;
 }

@@ -19,7 +19,7 @@
     "mass": 8,
     "air": true
   },
-  "flyer": { "name": "Harbour Swallow", "model": "alienjet", "length": 12, "width": 12.8 },
+  "flyer": { "name": "Harbour Swallow", "model": "flyer", "length": 9.4, "width": 14.5 },
   "speeds": {
     "island": { "idle": 95, "cruise": 175, "fast": 285, "boost": 430, "hyper": 2050, "liftOff": 62, "ceiling": 1250, "edge": 11200 },
     "city": { "idle": 48, "cruise": 95, "fast": 170, "boost": 300, "hyper": 850, "liftOff": 45, "ceiling": 1100, "edge": 3700 }

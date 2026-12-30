@@ -6,6 +6,8 @@ import type { Game } from '../game.ts';
 export type PickupKind = Supply | WeaponId;
 interface Pickup { kind: PickupKind; mesh: THREE.Object3D; pos: THREE.Vector3; life: number }
 
+/** A ring of light under each, so that a dark gun or box is seen at night too. */
+const HALO = new THREE.RingGeometry(0.4, 0.46, 36).rotateX(-Math.PI / 2), SHINE: Partial<Record<PickupKind, number>> = { medkit: 0x4dff88, ammo: 0xffc83d, armor: 0x4fc3ff, grenade: 0xff7a2f }, halos: Partial<Record<PickupKind, THREE.Material>> = {};
 /** Floating pickups: placed by missions, dropped by aliens. */
 export class Pickups {
   private list: Pickup[] = []; private game: Game;
@@ -15,6 +17,7 @@ export class Pickups {
   }
   drop(kind: PickupKind, x: number, z: number, life = Infinity) {
     const g = this.game, w = kind in g.combat.specs ? g.combat.specs[kind as WeaponId] : null, inner = g.assets.model(w ? w.model : kind), mesh = new THREE.Group(); inner.scale.multiplyScalar(w ? w.scale * 1.5 : kind === Supply.Grenade ? 2.4 : 1.1); mesh.add(inner);
+    const ring = new THREE.Mesh(HALO, (halos[kind] ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(SHINE[kind] ?? 0xf4efe4).multiplyScalar(1.5), transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }))); ring.position.y = -0.08; mesh.add(ring);
     const pos = new THREE.Vector3(x, g.world.height(x, z) + 0.35, z); mesh.position.copy(pos); g.scene.add(mesh); this.list.push({ kind, mesh, pos, life });
   }
   clear() { for (const p of this.list) p.mesh.removeFromParent(); this.list = []; }

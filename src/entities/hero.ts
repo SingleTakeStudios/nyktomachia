@@ -1,3 +1,4 @@
+import { Motor } from '../audio/audio.ts';
 import { HeroId } from '../core/enums.ts';
 import * as THREE from 'three';
 import { CITY, HEROES } from '../config.ts';
@@ -28,9 +29,9 @@ export class Hero implements Foe, Shooter {
   private descend(dt: number, ground: number) {
     if (!this.canopy) return; const up = this.pos.y - ground, open = up < 130; this.vel.y = open ? damp(this.vel.y, -7, 2.4, dt) : Math.max(this.vel.y, -62 - Math.max(0, up - 500) * 0.12); // a long way down goes faster
     const k = this.rig.aloft, flat = !open && up < 260; k.dive = damp(k.dive, open || flat ? 0 : 1, 4, dt); k.spread = damp(k.spread, flat ? 1 : 0, 4, dt); k.hang = damp(k.hang, open ? 1 : 0, 5, dt); // dives head first, flattens out, and hangs in the harness
-    if (!this.bag && this.falling > 0.35) { this.bag = new THREE.Mesh(BAG, CHUTE_SKIN); this.rig.strap(this.bag); } // once they have straightened up from the seat
+    if (!this.bag && this.falling > 0.35) { this.bag = new THREE.Mesh(BAG, BAG_SKIN); this.rig.strap(this.bag); } // once they have straightened up from the seat
     this.falling += dt; this.tilt = damp(this.tilt, open ? 0 : flat ? 1.5 : 2.5, open ? 3.2 : 2.4, dt); this.sway = open ? Math.sin(this.falling * 1.5) * 0.09 * k.hang : Math.sin(this.falling * 2.1) * 0.12; if (this.chute) this.chute.scale.setScalar(damp(this.chute.scale.x, 1, 4, dt));
-    if (open && !this.chute) { this.chute = new THREE.Mesh(CHUTE, CHUTE_SKIN); this.chute.scale.setScalar(0.12); this.rig.root.add(this.chute); this.game.audio.play('throw', { rate: 0.5 }); }
+    if (open && !this.chute) { this.chute = this.game.assets.model('chute'); this.chute.scale.setScalar(0.12); this.rig.root.add(this.chute); this.game.audio.play('throw', { rate: 0.5 }); }
     if (this.grounded || this.down) this.pack();
   }
   /** In the air without an aircraft, so many metres above the ground. */
@@ -75,7 +76,7 @@ export class Hero implements Foe, Shooter {
   perish() { if (this.down || this.game.cinematic) return; this.pack(); this.fall(); }
   revive(health: number) { this.down = false; this.health = Math.min(this.maxHealth, health); this.rig.release(); this.rig.play('Idle', 0.4); this.rig.showGun(true); this.sinceHurt = 0; }
 
-  enter(v: Vehicle, seat: 'driver' | 'passenger') { this.vehicle = v; this.seat = seat; v[seat] = this; this.rig.seated = v.spec.bike ? 'bike' : 'car'; this.rig.release(); this.rig.legYaw = 0; this.rolling = 0; }
+  enter(v: Vehicle, seat: 'driver' | 'passenger') { this.vehicle = v; this.seat = seat; v[seat] = this; this.rig.seated = v.spec.bike ? 'bike' : 'car'; this.rig.release(); this.rig.legYaw = 0; this.rolling = 0; if (seat === 'driver' && v.motor === Motor.Van && this === this.game.player && !this.game.cinematic) this.game.audio.play('ignition', { vol: 0.8, gap: 20 }); }
   leaveSeat() {
     const v = this.vehicle;
     if (!v) return;
@@ -152,5 +153,4 @@ export class Hero implements Foe, Shooter {
 const WAIST = new THREE.Vector3();
 /** The parachute before it opens, on the back. */
 const BAG = new THREE.CapsuleGeometry(0.15, 0.2, 4, 12).scale(1, 1, 0.62).translate(0, 1.27, -0.2);
-/** Eight gores of orange and white, 5 m above the shoulders, with its lines. */
-export const CHUTE = new THREE.SphereGeometry(3.6, 16, 6, 0, Math.PI * 2, 0, 1.25).translate(0, 4.2, 0), CHUTE_SKIN = new THREE.MeshStandardMaterial({ color: 0xff7a2f, side: THREE.DoubleSide, roughness: 0.9 });
+const BAG_SKIN = new THREE.MeshStandardMaterial({ color: 0xff7a2f, side: THREE.DoubleSide, roughness: 0.9 });

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CollisionWorld } from '../../src/world/collision.ts';
 import { NITRO, VEHICLES, newVehicleState, stepNitro, stepVehicle } from '../../src/entities/vehiclePhysics.ts';
+import { ERRANDS } from '../../src/story/errands.ts';
 import { ATHENS_MISSIONS } from '../../src/story/missions.athens.ts';
 import { SERRES_MISSIONS } from '../../src/story/missions.serres.ts';
 import { ISTANBUL_MISSIONS } from '../../src/story/missions.istanbul.ts';
@@ -132,6 +133,7 @@ test('every text on screen and every spoken line has a Greek version', () => {
   const config = (f: string) => JSON.parse(readFileSync(`src/config/${f}.json`, 'utf8')); for (const r of config('regions')) for (const s of [r.name, ...Object.values(r.text)]) need.add(s as string);
   for (const f of ['difficulty', 'upgrades', 'encounters']) for (const o of Object.values<any>(config(f))) for (const s of [o.name, o.title, o.text]) if (s) need.add(s);
   for (const o of config('music').stations) need.add(o.name); for (const s of TIPS) need.add(s);
+  for (const e of ERRANDS) for (const s of [e.title, e.brief, e.wait, e.text]) need.add(s);
   for (const p of MISSIONS.flatMap(phases)) need.add(p.name); for (const s of MISSIONS.flatMap(m => m.steps)) if (s.do === 'take') need.add(s.prompt);
   for (const m of MISSIONS) for (const s of [m.title, m.brief, m.start?.text, ...m.steps.flatMap(s => ['text' in s ? s.text : '', 'hint' in s ? s.hint : ''])]) if (s) need.add(s);
   for (const v of [...RANKS, ...Object.values(HEROES).flatMap(h => [h.name, h.blurb]), ...Object.values(DIFFICULTY).flatMap(d => [d.name, d.text]), ...[...Object.values(VEHICLES), JET].map(x => x.name), ...Object.values(BRANDS).map(b => b.van), 'Makeshift Airfield', ...Object.values(WEAPONS).map(w => w.name), ...[...TOWNS, ...SITES, ...MAILBOXES, ...ATHENS_SITES, ...THESSALONIKI_SITES, ...SERRES_SITES, ...XANTHI_SITES, ...ISTANBUL_SITES, ...MOSCOW_SITES, ...TBILISI_SITES, ...DUBAI_SITES, ...MUMBAI_SITES, ...SHANGHAI_SITES, ...TOKYO_SITES, ...SYDNEY_SITES, ...ANTARCTICA_SITES, ...RIO_SITES, ...SANFRANCISCO_SITES, ...NEWYORK_SITES, ...LONDON_SITES, ...PARIS_SITES, ...CAPETOWN_SITES, ...NAIROBI_SITES, ...CAIRO_SITES, ...HARBOUR_SITES, ...FACTORY_SITES, ...CAPITAL_SITES, ...ROUTE, ...[ATHENS_LAYOUT, THESSALONIKI_LAYOUT, SERRES_LAYOUT, XANTHI_LAYOUT, ISTANBUL_LAYOUT, MOSCOW_LAYOUT, HARBOUR_LAYOUT, FACTORY_LAYOUT, CAPITAL_LAYOUT].flatMap(l => [...l.towns, ...l.boxes])].map(p => p.name), ...ATHENS_LAYOUT.names, ...THESSALONIKI_LAYOUT.names, ...SERRES_LAYOUT.names, ...ISTANBUL_LAYOUT.names, ...MOSCOW_LAYOUT.names]) need.add(v);
@@ -181,7 +183,7 @@ test('the jet climbs to its top height, stays level there, and pulls out of the 
 });
 
 test('everybody in a scene has the clip they are told to play', () => {
-  const clips = (f: string) => { const b = readFileSync(`public/models/people/${f}.glb`); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { animations: { name: string }[] }).animations.map(a => a.name); }, both = clips('anim_f').filter(c => clips('anim_m').includes(c)), known = new Set([...both, 'Cheer' /* made in assets.ts */, 'Weapon' /* aliens only */]);
+  const clips = (f: string) => { const b = readFileSync(`public/models/people/${f}.glb`); return (JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { animations: { name: string }[] }).animations.map(a => a.name); }, both = clips('anim_f').filter(c => clips('anim_m').includes(c)), known = new Set([...both, 'Cheer' /* made in assets.ts */, 'Rest' /* friendly aliens only */]);
   for (const f of readdirSync('src/story').filter(f => /^cutscenes/.test(f))) for (const m of readFileSync(`src/story/${f}`, 'utf8').matchAll(/\.clip = ([^;]+);/g)) for (const c of m[1]!.matchAll(/'([A-Z]\w*)'/g)) assert.ok(known.has(c[1]!), `${f}: ${c[1]}`);
 });
 test('every sound that is played exists', () => {

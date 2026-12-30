@@ -4,18 +4,37 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { foliageWind } from '../shaders/index.ts';
 import { frost } from '../world/snow.ts';
+import { CITY, REGION, THEIRS } from '../config.ts';
+import { AnimalKind, RegionId } from './enums.ts';
 
 export const PEDESTRIANS = ['ped_suit_m', 'ped_suit_f', 'ped_hoodie_f', 'ped_green_f', 'ped_tee_f', 'ped_jacket_m', 'ped_denim_m', 'ped_tweed_m', 'ped_worker_m', 'ped_tee_m'];
 export const SERGEANT = 'sergeant_m', SOLDIERS = ['soldier_a_m', 'soldier_c_f', 'soldier_b_m'];
 const PEOPLE = ['hero_m', 'hero_f', 'hero_army_m', 'hero_army_f', SERGEANT, ...SOLDIERS, ...PEDESTRIANS, 'anim_m', 'anim_f'];
 const CC = [
-  'alien_grunt', 'alien_brute', 'alien_drone', 'alien_walker', 'alien_titan', 'car_coupe', 'car_sport', 'car_suv', 'car_pickup', 'car_police', 'bike', 'gun_rifle', 'gun_pistol', 'gun_launcher'];
+  'alien_grunt', 'alien_brute', 'alien_drone', 'alien_walker', 'alien_titan', 'stalker', 'mite', 'hangar', 'jet', 'bike', 'boat', 'barrier', 'block', 'plastic_barrier', 'cone', 'crate', 'barrel', 'bin', 'hydrant', 'trashbag', 'trashbag2', 'gun_rifle', 'gun_pistol', 'gun_launcher', 'shotgun', 'medkit', 'ammo', 'armor', 'grenade', 'parcel', 'mailbox', 'streetlight', 'rock', 'rock2', 'rock3',
+  'fighter', 'raptor', 'saucer', 'pod', 'arcgun', 'spire', 'generator', 'beacon', 'blob', 'chute', 'door', ...(CITY ? ['smallship', 'bench', 'shelter'] : []), ...(THEIRS ? ['flyer'] : [])];
+/** Made from two packs by tools/blender/vehicles.py. */
+const CARS = ['compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup', 'sedan', 'sport', 'suv', 'wagon', 'ambulance', 'bus', 'firetruck', 'garbage', 'police', 'post', 'service', 'schoolbus', 'taxi', 'towtruck', 'cab', 'van'];
+/** A copy with plain numbers. Shrunk models keep theirs as small integers between -1 and 1, and those cannot hold a tree in metres. */
+function loose(from: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = from.clone(); for (const n of ['position', 'normal', 'tangent']) { const a = g.getAttribute(n); if (!a || (a.array instanceof Float32Array && !(a instanceof THREE.InterleavedBufferAttribute))) continue; const v = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) v[i * a.itemSize + k] = a.getComponent(i, k); g.setAttribute(n, new THREE.BufferAttribute(v, a.itemSize)); } return g;
+}
+/** Animals are heavy, so only the places that show them load them. */
+const BEASTS: Partial<Record<RegionId, readonly string[]>> = { [RegionId.Nairobi]: Object.values(AnimalKind), [RegionId.CapeTown]: ['penguin'], [RegionId.Home]: ['lion'] };
+/** Buildings, trams and stalls that belong to one place only. Made by tools/blender/buildings.py, streets.py and landmarks.py from downloads and parts of our own. */
+const HOUSES: Partial<Record<RegionId, readonly string[]>> = { [RegionId.Island]: ['depot', 'lighthouse', 'observatory', 'bunker', 'house_d', 'house_e', 'house_f'], [RegionId.Athens]: ['church_brick'], [RegionId.AthensAgain]: ['church_brick'], [RegionId.Home]: ['church_brick'],
+  [RegionId.Moscow]: ['tram', 'kiosk'], [RegionId.Tbilisi]: ['kiosk'], [RegionId.Dubai]: ['metro', 'metro_nose'], [RegionId.SanFrancisco]: ['cablecar'], [RegionId.Rio]: ['gondola', 'parasol', 'parasol2', 'goal'], [RegionId.Paris]: ['eiffel'], [RegionId.London]: ['bigben'], [RegionId.Istanbul]: ['stall'], [RegionId.Cairo]: ['stall'], [RegionId.Mumbai]: ['stall'] };
+/** Where pines are umbrellas, as round the Mediterranean, and not tall. */
+const UMBRELLAS: readonly RegionId[] = [RegionId.Island, RegionId.Athens, RegionId.AthensAgain, RegionId.Home, RegionId.Thessaloniki, RegionId.Istanbul, RegionId.Cairo, RegionId.CapeTown];
+/** Where palms carry coconuts instead of dates. */
+const TROPICS: readonly RegionId[] = [RegionId.Mumbai, RegionId.Rio, RegionId.Sydney, RegionId.Shanghai];
 /** Each has a full model and a `_far` version made of three crossed pictures. */
-export const TREES = ['olive', 'broadleaf', 'pine', 'cypress', 'palm', 'bush'];
-const OWN = ['van', 'mothership', 'saucer', 'alienjet', 'spire', 'pod', 'beacon', 'rock', 'medkit', 'ammo', 'armor', 'grenade', 'parcel', 'arcgun', 'shotgun', 'mailbox', 'streetlight', 'barrier',
-  'house_a', 'house_b', 'house_c', 'barn', 'lighthouse', 'observatory', 'depot', 'bunker', 'church', 'windmill', 'jet', 'hangar', 'generator', ...TREES.flatMap(n => [n, `${n}_far`])];
+export const TREES = ['olive', 'broadleaf', 'pine', 'cypress', 'palm', 'bush', 'bush2'];
+/** The file of a tree here. */
+const grown = (n: string) => n.startsWith('palm') && TROPICS.includes(REGION) ? `cc/${n.replace('palm', 'palm_coco')}` : n.startsWith('pine') ? (UMBRELLAS.includes(REGION) ? `cc/${n.replace('pine', 'pine_umbrella')}` : `cc/${n.replace('pine', 'pine_scots')}`) : `cc/${n}`;
+const OWN = ['mothership', 'house_a', 'house_b', 'house_c', 'barn', 'church', 'windmill'];
 
-const TEXTURES = ['earth', 'aegean', 'clouds'];
+const TEXTURES = ['earth', 'aegean', 'clouds', 'plates'];
 
 /** Shared by every "Glow" surface so night lighting is one uniform-like tweak. */
 export const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -51,9 +70,9 @@ export class Assets {
 
   async load(progress: (f: number) => void) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const jobs = [...PEOPLE.map(n => ({ n, url: `models/people/${n}.glb` })), ...CC.map(n => ({ n, url: `models/cc/${n}.glb` })), ...OWN.map(n => ({ n, url: `models/own/${n}.glb` }))];
+    const jobs = [...PEOPLE.map(n => ({ n, url: `models/people/${n}.glb` })), ...[...CC, ...(BEASTS[REGION] ?? []), ...(HOUSES[REGION] ?? [])].map(n => ({ n, url: `models/cc/${n}.glb` })), ...TREES.flatMap(n => [n, `${n}_far`]).map(n => ({ n, url: `models/${grown(n)}.glb` })), ...CARS.map(n => ({ n, url: `models/vehicles/${n}.glb` })), ...OWN.map(n => ({ n, url: `models/own/${n}.glb` }))];
     let done = 0; const total = jobs.length + TEXTURES.length, images = new THREE.TextureLoader();
-    await Promise.all([...TEXTURES.map(async n => { const x = await images.loadAsync(`textures/${n}.webp`); x.anisotropy = 8; if (n !== 'clouds') x.colorSpace = THREE.SRGBColorSpace; this.textures.set(n, x); progress(++done / total); }), ...jobs.map(async ({ n, url }) => {
+    await Promise.all([...TEXTURES.map(async n => { const x = await images.loadAsync(`textures/${n}.webp`); x.anisotropy = 8; if (n === 'plates') x.wrapS = x.wrapT = THREE.RepeatWrapping; else if (n !== 'clouds') x.colorSpace = THREE.SRGBColorSpace; this.textures.set(n, x); progress(++done / total); }), ...jobs.map(async ({ n, url }) => {
       const gltf = await loader.loadAsync(url);
       const stray: THREE.Object3D[] = []; // some downloads still contain their author's lights and cameras
       gltf.scene.traverse(o => {
@@ -64,6 +83,11 @@ export class Assets {
         if (PEOPLE.includes(n)) { mat.emissiveMap = mat.map; mat.emissive.setScalar(0.1); } // a little fill light, so faces stay readable in shade
         if (mat.name === 'Hair') { mat.transparent = false; mat.depthWrite = true; mat.alphaTest = 0.4; mat.alphaToCoverage = true; mat.side = THREE.DoubleSide; }
         if (mat.name === 'Leaf' || mat.name === 'Far') { foliage(mat); return; }
+        if (CARS.includes(n)) { // their roughness is right as it is; letters and stripes lie on the bodywork
+          const decal = mat.name === 'Decal'; mat.transparent = decal; mat.depthWrite = !decal; if (decal) { mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; } if (mat.map) mat.map.anisotropy = 4; o.castShadow = !decal; o.receiveShadow = true; return;
+        }
+        if (mat.name.startsWith('Gun')) mat.color.setScalar(2); // black steel would vanish under the dark sky
+        if (mat.name.startsWith('Ship')) { mat.emissiveIntensity = 1.8; mat.transparent = false; mat.depthWrite = true; mat.alphaTest = 0.5; } // the aliens' ships shine by a picture of their own
         if (mat.name === 'Vtx') o.material = vtxMaterial;
         else { mat.metalness = Math.min(mat.metalness, 0.3); mat.roughness = Math.max(mat.roughness, 0.45); }
         o.castShadow = o.receiveShadow = true;
@@ -74,6 +98,8 @@ export class Assets {
     })]);
   }
   private scene(name: string) { const s = this.scenes.get(name); if (!s) throw new Error(`Model "${name}" is not loaded`); return s; }
+  /** Whether this place has loaded it. */
+  has(name: string) { return this.scenes.has(name); }
   texture(name: string) { const x = this.textures.get(name); if (!x) throw new Error(`Texture "${name}" is not loaded`); return x; }
   model(name: string): THREE.Group { return this.scene(name).clone(true); }
   skinned(name: string): THREE.Group { return cloneSkinned(this.scene(name)) as THREE.Group; }
@@ -91,7 +117,7 @@ export class Assets {
   parts(name: string): { geometry: THREE.BufferGeometry; material: THREE.Material }[] {
     const out: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [], s = this.scene(name);
     s.updateMatrixWorld(true);
-    s.traverse(o => { if (o instanceof THREE.Mesh) out.push({ geometry: (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), material: o.material as THREE.Material }); });
+    s.traverse(o => { if (o instanceof THREE.Mesh) out.push({ geometry: loose(o.geometry as THREE.BufferGeometry).applyMatrix4(o.matrixWorld), material: o.material as THREE.Material }); });
     return out;
   }
 }

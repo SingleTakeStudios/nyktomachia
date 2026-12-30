@@ -21,7 +21,7 @@ const between = async () => {
 const after = async () => {
   const { page, close } = await open('capital'); await begin(page, 122); const r = await menu(page); check('after the peace the flyer is there', r.fly === 'Take the flyer' && !r.off, JSON.stringify(r)); check('and the Earth is one flight away', r.earth[0] === '' && /Fly to/.test(r.earth[1]), r.earth.join());
   await page.evaluate(() => window.__ui.show('pause')); await page.click('#pause-nav [data-act=fly]'); await page.waitForTimeout(400); const scene = await page.evaluate(() => { const g = window.__game, c = g.cinematic; g.scenes.skip(); return c; }); await page.waitForTimeout(400); await run(page, 5);
-  const f = await page.evaluate(() => { const g = window.__game, j = g.vehicles.byTag('jet'); return { on: g.air.flying, model: j?.spec.model, up: j && j.s.y - g.world.height(j.s.x, j.s.z), speed: j?.flight.speed }; }); check('it takes off, and flies', scene && f.on && f.model === 'alienjet' && f.up > 30 && f.speed > 40, JSON.stringify({ scene, ...f }));
+  const f = await page.evaluate(() => { const g = window.__game, j = g.vehicles.byTag('jet'); return { on: g.air.flying, model: j?.spec.model, up: j && j.s.y - g.world.height(j.s.x, j.s.z), speed: j?.flight.speed }; }); check('it takes off, and flies', scene && f.on && f.model === 'flyer' && f.up > 30 && f.speed > 40, JSON.stringify({ scene, ...f }));
   if (process.argv[2]) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.argv[2]}/flyer.jpg`, type: 'jpeg', quality: 80 }); } await close();
 };
 for (const job of [falling, between, after]) { try { await job(); } catch (e) { bad++; console.log('FAIL', job.name, String(e).slice(0, 400)); } }
