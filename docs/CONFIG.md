@@ -11,14 +11,14 @@ Everything that is a number, a name or a list, and not a rule, is in `src/config
 | `weapons.json`, `reloads.json` | The five guns: damage, rate, magazine, range, how they are held; and how each is reloaded |
 | `traffic.json` | Which cars drive around in each place and how often (`mix` is for every region without its own list), how many at once (`cap`, and `capAtWar`), and how wide half a road must be for anything longer than six metres to appear on it or turn into it (`wide`, in metres) |
 | `vehicles.json`, `driving.json` | Cars and the motorcycle; nitro, brakes and gravity for all of them |
-| `jet.json` | The jet and the flyer: speeds over the island and over cities, cannon, rockets, laser, and what the big mothership can take |
-| `ranks.json` | Names of the ranks, XP per level, what a level gives |
+| `jet.json` | The jet and the flyer: speeds over the island and over cities, how long the afterburner and hyper speed last (`boost`, in seconds), cannon, rockets, laser with its colours (`tiers`: damage as a multiple of the first, and after which city), and what the big mothership can take |
+| `ranks.json` | The two armies, `greece` and `world`: the ranks with their badges (`c` chevrons, `a` arcs, `s` stars, `x` crossed swords, `b` bars), the XP the first promotion takes and how much more each one after it, and what a level gives. The last rank of each comes from the story |
 | `gifts.json`, `upgrades.json` | What free cities give; what the drop boxes sell |
 | `encounters.json` | The small alien missions after the war |
 | `talks.json`, `tips.json` | What the couple talk about on the road; tips on the loading screen |
 | `sounds.json` | `takes`: how many takes there are of an effect (`rifle`, `rifle2`, …); the game picks one at random. `loops`: exact length in seconds of the sounds that repeat, as `tools/audio/recorded.py` cuts them. `places`: what each region sounds like in the background: `sound`, `vol`, `war` (the part that is left during the occupation) and `near` (x, z and radius, if it is only heard round one spot) |
 | `music.json` | Loop lengths, radio stations, songs that make way for battle music |
-| `heroes.json`, `skyline.json`, `app.json` | The couple; cities with a ship above them, seen from space; title and studio |
+| `heroes.json`, `skyline.json`, `app.json` | The couple; the cities that other soldiers set free: place, the region during which it happens (`freed`) and what the map says about it (`how`), with the news as the line `nw_<id>`; title and studio |
 
 ## A region
 
@@ -33,7 +33,7 @@ Everything that is a number, a name or a list, and not a rule, is in `src/config
 | `brand` | The courier firm that lends its van |
 | `ship` | Height, width, thickness and radius of the big mothership |
 | `airfield` | Middle and heading of the runway, half its length and width, and where the jet waits |
-| `gates` | Ways through the wall: the edge (`side`), how far along it (`at`), the small ship that has to fall first, and `inward` for a gate that only opens from the other side |
+| `gates` | Ways through the wall: the edge (`side`), how far along it (`at`), the small ship that has to fall first, and `inward` for a gate that opens from the other side first |
 | `holders` | Motherships behind the wall, by edge |
 | `fleet` | Small motherships inside the wall; the one with `door` holds the way on |
 | `outposts` | Where the wrecks and barricades of the army stand |

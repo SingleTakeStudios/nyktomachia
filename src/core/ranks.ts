@@ -1,28 +1,112 @@
-import ranks from '../config/ranks.json' with { type: 'json' };
-import { Region } from './region.ts';
+import armies from '../config/ranks.json' with {type: 'json'};
+import {RegionId} from './enums.ts';
+import {Region} from './region.ts';
 
-/** Army ranks, one per level, lowest first. */
-export const RANKS: readonly string[] = ranks.names;
-export const TOP_LEVEL = RANKS.length;
-/** Added to both heroes with every level after the first. */
-export const PER_LEVEL = ranks.perLevel;
-/** XP it takes to get from `level` to the next one. */
-export const stepXp = (level: number) => ranks.firstStep + ranks.nextStep * (level - 1);
+/** One of the two armies the couple serve in, with its ranks, lowest first. */
+export class Army {
+  /** They join it after training, and leave it as generals. */
+  static readonly Greece = new Army(armies.greece, 'greece');
+  /** The army of the whole world. It takes everybody on as a private. */
+  static readonly World = new Army(armies.world, 'world');
+
+  readonly name: string;
+  readonly id: string;
+  /** Added to both heroes with every level after the first. */
+  readonly perLevel: {health: number; damage: number};
+  readonly ranks: readonly string[];
+  private readonly badges: readonly string[];
+  private readonly first: number;
+  private readonly more: number;
+  private constructor(spec: typeof armies.greece, id: string) {
+    this.id = id;
+    this.name = spec.name;
+    this.perLevel = spec.perLevel;
+    this.ranks = spec.ranks.map(r => r[0]!);
+    this.badges = spec.ranks.map(r => r[1]!);
+    this.first = spec.firstStep;
+    this.more = spec.nextStep;
+  }
+  get top(): number {
+    return this.ranks.length;
+  }
+  /** XP it takes to get from `level` to the next one. */
+  step(level: number): number {
+    return this.first + this.more * (level - 1);
+  }
+  /** Level reached with this much XP, and progress towards the next. The highest rank cannot be earned with XP: the story gives it, with `crowned`. */
+  standing(xp: number, crowned = false): Standing {
+    const last = this.top - 1;
+    let level = crowned ? this.top : 1,
+      left = xp;
+    while (level < last && left >= this.step(level)) left -= this.step(level++);
+    const need = level < last ? this.step(level) : 0;
+    return {
+      level,
+      rank: this.ranks[level - 1]!,
+      into: need ? left : 0,
+      need,
+    };
+  }
+  /** Shoulder badge as SVG: chevrons and arcs for soldiers, stars for officers, crossed swords for generals. */
+  insignia(level: number): string {
+    const n = {c: 0, a: 0, s: 0, x: 0, b: 0};
+    for (const part of this.badges[level - 1]!.split(' '))
+      n[part[0] as keyof typeof n] = +part[1]!;
+    const rows = Math.ceil(n.s / 2),
+      high =
+        (n.c ? 8 + (n.c - 1) * 6 : 0) +
+        (n.a ? 4 + n.a * 5 : 0) +
+        rows * 14 +
+        n.x * 14 +
+        n.b * 6;
+    let y = 24 - high / 2,
+      s = '';
+    for (let i = 0; i < n.c; i++)
+      s += `<path d="M7 ${y + 8 + i * 6}L20 ${y + i * 6}L33 ${y + 8 + i * 6}"/>`;
+    if (n.c) y += 8 + (n.c - 1) * 6;
+    for (let i = 0; i < n.a; i++)
+      s += `<path d="M7 ${y + 5 + i * 5}Q20 ${y + 12 + i * 5} 33 ${y + 5 + i * 5}"/>`;
+    if (n.a) y += 4 + n.a * 5;
+    for (let i = 0; i < n.s; i++) {
+      const alone = i === n.s - 1 && n.s % 2 === 1;
+      s += star(alone ? 20 : i % 2 ? 28 : 12, y + 7 + Math.floor(i / 2) * 14);
+    }
+    y += rows * 14;
+    if (n.x) {
+      s += `<path d="M9 ${y + 12}L31 ${y + 2}M9 ${y + 2}L31 ${y + 12}"/>`;
+      y += 14;
+    }
+    for (let i = 0; i < n.b; i++) s += `<path d="M9 ${y + 3 + i * 6}H31"/>`;
+    return `<svg class="${this.id}" viewBox="0 0 40 48" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="45" rx="5"/>${s}</svg>`;
+  }
+}
+const star = (x: number, y: number) =>
+  `<polygon points="${Array.from({length: 10}, (_, k) => {
+    const a = (k * Math.PI) / 5 - Math.PI / 2,
+      q = k % 2 ? 2.9 : 6.8;
+    return `${(x + Math.cos(a) * q).toFixed(1)},${(y + Math.sin(a) * q).toFixed(1)}`;
+  }).join(' ')}"/>`;
+export interface Standing {
+  level: number;
+  rank: string;
+  into: number;
+  need: number;
+}
+
+/** Xanthi is free: Greece makes them generals, and the world takes them on as privates. */
+export const RECRUITED = Region.of(RegionId.Istanbul).first;
+/** The peace is signed, and there is no higher rank to give. */
+export const SIGNED = Region.of(RegionId.Home).first;
 /** XP for finishing each mission of the story, and what the fights in it are usually worth. */
 export const MISSION_XP: readonly number[] = Region.all.flatMap(r => r.spec.xp);
 const FIGHTS: readonly number[] = Region.all.flatMap(r => r.spec.fights);
-/** The XP of someone who has played the story up to this mission. */
-export const expectedXp = (story: number) => MISSION_XP.slice(0, story).reduce((a, b) => a + b, 0) + FIGHTS.slice(0, story).reduce((a, b) => a + b, 0);
-/** Level reached with this much XP in total, and progress towards the next. */
-export function standing(xp: number) { let level = 1, left = xp; while (level < TOP_LEVEL && left >= stepXp(level)) left -= stepXp(level++); const need = level < TOP_LEVEL ? stepXp(level) : 0; return { level, rank: RANKS[level - 1]!, into: need ? left : 0, need }; }
-
-/** Shoulder badge as SVG: chevrons for soldiers, stars for officers, a bar below the senior ones. */
-export function insignia(level: number): string {
-  const chevrons = level < 7 ? Math.min(level - 1, 3) : 0, arcs = level < 7 ? Math.max(0, level - 4) : 0, stars = level < 7 ? 0 : level === 7 ? 1 : level < 11 ? level - 7 : level === 11 ? 2 : 3, bar = level === 1 || level === 7 || level > 10; let s = '';
-  for (let i = 0; i < chevrons; i++) s += `<path d="M7 ${19 + i * 6}L20 ${11 + i * 6}L33 ${19 + i * 6}"/>`;
-  for (let i = 0; i < arcs; i++) s += `<path d="M7 ${20 + chevrons * 6 - 1 + i * 5}Q20 ${28 + chevrons * 6 - 1 + i * 5} 33 ${20 + chevrons * 6 - 1 + i * 5}"/>`;
-  const star = (x: number, y: number, r: number) => `<polygon points="${Array.from({ length: 10 }, (_, k) => { const a = (k * Math.PI) / 5 - Math.PI / 2, q = k % 2 ? r * 0.42 : r; return `${(x + Math.cos(a) * q).toFixed(1)},${(y + Math.sin(a) * q).toFixed(1)}`; }).join(' ')}"/>`;
-  const cy = bar ? 19 : 24; if (stars === 1) s += star(20, cy, 11); if (stars === 2) s += star(20, cy - 8, 7.5) + star(20, cy + 8, 7.5); if (stars === 3) s += star(20, cy - 8, 7) + star(12, cy + 6, 7) + star(28, cy + 6, 7);
-  if (bar) s += `<path d="M8 ${level === 1 ? 24 : 38}H32"/>`;
-  return `<svg viewBox="0 0 40 48" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="45" rx="5"/>${s}</svg>`;
-}
+const earned = (from: number, to: number) => {
+  let n = 0;
+  for (let i = from; i < to; i++) n += MISSION_XP[i]! + FIGHTS[i]!;
+  return n;
+};
+/** The XP of someone who has played the story up to this mission: what they earned in Greece, and since then. */
+export const expected = (story: number) => ({
+  xp: earned(0, Math.min(story, RECRUITED)),
+  un: earned(RECRUITED, Math.max(story, RECRUITED)),
+});

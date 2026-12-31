@@ -1,0 +1,10 @@
+# Data and pages that are written by tools or by hand in their own layout
+*.json
+*.md
+*.html
+*.yml
+public/
+assets-src/
+media/
+dist/
+desktop/out/

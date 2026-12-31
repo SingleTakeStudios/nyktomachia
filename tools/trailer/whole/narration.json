@@ -1,0 +1,14 @@
+{
+  "wh_friday": ["warm storyteller, slow", "It was a Friday, like any other. Nobody knew it was the last one."],
+  "wh_sun": ["grave storyteller, slow", "They did not come for us. They came for the sun."],
+  "wh_every": ["grave storyteller, low", "Over every city hung a ship. And every ship took one thing."],
+  "wh_athens": ["grave storyteller, slow", "From Athens, it took the light. From Thessaloniki, the sea."],
+  "wh_moscow": ["grave storyteller, slow", "From Moscow, time itself. From Tokyo, every memory."],
+  "wh_london": ["grave storyteller, slow", "From London it took trust."],
+  "wh_paris": ["sad storyteller, slow, tender", "From Paris it took no bread, and no light. It took each other."],
+  "wh_van": ["storyteller, dry, a small smile", "There was no army left to send. So they sent a van."],
+  "wh_generals": ["storyteller, dry, a small smile", "Greece made them generals. The next morning they started again, as privates, in the army of the whole world."],
+  "wh_others": ["storyteller, building, proud", "And they were not alone. In Rome, in Lagos, in Seoul, somebody had had enough."],
+  "wh_address": ["storyteller, quiet, wide-eyed", "One address was left. It was four light years away."],
+  "wh_sign": ["storyteller, low, slow", "They had crossed two worlds, for one signature."]
+}

@@ -1,4 +1,4 @@
 import './ui/style.css';
-import { App } from './app.ts';
+import {App} from './app.ts';
 
 void new App().start();

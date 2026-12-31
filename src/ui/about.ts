@@ -1,12 +1,26 @@
-import { GAME_TITLE, STUDIO, VERSION } from '../config.ts';
-import { t } from '../i18n/i18n.ts';
+import {GAME_TITLE, STUDIO, VERSION} from '../config.ts';
+import {t} from '../i18n/i18n.ts';
 
-const link = (u: string, name: string) => `<a href="${u}" target="_blank" rel="noopener">${name}</a>`, h = (s: string) => `<h3>${t(s)}</h3>`;
+const link = (u: string, name: string) =>
+    `<a href="${u}" target="_blank" rel="noopener">${name}</a>`,
+  h = (s: string) => `<h3>${t(s)}</h3>`;
 /** The games whose ideas the story grew from. */
-const roots = () => [['GTA IV', t('The open world, and the life of a couple in it')], ['Death Stranding, Death Stranding 2: On the Beach', t('The couriers, the isolated cities, the walls we break and the world we reconnect')], ['Saints Row IV', t('The alien attack')]] as const;
+const roots = () =>
+  [
+    ['GTA IV', t('The open world, and the life of a couple in it')],
+    [
+      'Death Stranding, Death Stranding 2: On the Beach',
+      t(
+        'The couriers, the isolated cities, the walls we break and the world we reconnect',
+      ),
+    ],
+    ['Saints Row IV', t('The alien attack')],
+  ] as const;
 export const about = () => `
-<h3>${t(GAME_TITLE)} ${VERSION}</h3><p>${t('Made by {studio} for the Ultimate AI Game Hackathon by Starfield Labs. An original story; not affiliated with any other game or company.', { studio: STUDIO })}</p>
-${h('The story is inspired by')}<ul>${roots().map(([game, what]) => `<li><b>${game}</b>: ${what}</li>`).join('')}</ul>
+<h3>${t(GAME_TITLE)} ${VERSION}</h3><p>${t('Made by {studio} for the Ultimate AI Game Hackathon by Starfield Labs. An original story; not affiliated with any other game or company.', {studio: STUDIO})}</p>
+${h('The story is inspired by')}<ul>${roots()
+  .map(([game, what]) => `<li><b>${game}</b>: ${what}</li>`)
+  .join('')}</ul>
 ${h('How AI built this')}<ul>
 <li>${t('Claude Code (Claude Opus 5.6) designed and wrote the TypeScript, shaders, missions, dialogue, Greek translation and tests.')}</li>
 <li>${t('Claude also wrote the Blender scripts that model the big mothership, houses, churches and windmills, and gave the zebra its bones and its walk.')}</li>
@@ -29,4 +43,9 @@ ${h('Third-party models and images')}
 ${h('Software and fonts')}<p>three.js (MIT), Vite (MIT), meshoptimizer (MIT). Barlow Condensed, Saira Stencil One, Sofia Sans (SIL Open Font License 1.1). ${link('licenses.txt', t('Licence texts'))}</p>
 <p>${link('models/CREDITS.txt', t('Every model with its title, author, licence and changes'))}. ${t('The complete list is in CREDITS.md in the source repository.')}</p>
 ${h('Special thanks')}<p>${link('https://www.twitch.tv/helenymaist', 'HelenyMaist')}, ${t('Twitch streamer')}</p>`;
-export const credits = () => `<div><h1>${t(GAME_TITLE)}</h1><h3>${t('The end')}</h3><p>${t('Danae and Nikos are on holiday.')}</p><p>${t('Delivered by')}</p><h3>${t('Danae and Nikos')}</h3><p>${t('and everyone at Pelekanos Express')}</p>${h('A game by')}<p>${STUDIO}</p>${h('Code, design, story, 3D scripts and score')}<p>${t('Claude Code, directed by {studio}', { studio: STUDIO })}</p>${h('The story is inspired by')}${roots().map(([game, what]) => `<p>${game}<br><small>${what}</small></p>`).join('')}${h('Voices')}<p>Kokoro-82M, VoxCPM2</p>${h('People')}<p>Microsoft Rocketbox</p>${h('Aliens and action clips')}<p>HighPolyDensity, SamThePie, MSGDI, Javier Martín Hidalgo, Jungle Jim, CDmir, Quaternius</p>${h('Vehicles')}<p>Comrade1280, Daniel Zhabotinsky, Yi Tsung Lee, Tomaso, Stuffin3D.com, AlexanderRuz, GAMICO, ugarychev, dannzjs, amaraklov</p>${h('Animals')}<p>Animal Animator (animalanimator.com), Direct Dimensions, absol, Major</p>${h('Trees and streets')}<p>massive-graphisme, evolveduk, gelmi.com.br, rhcreations, ElectroNick, henry-212, LOLIPOP, JonhGillessen, vmatthew, KMB3D, Horrd, PT34, kruchu, vijoyanto, Vagabondare, Harold.Llanos, Zint4r1</p>${h('Ships and machines of the aliens')}<p>Michael Wright, ricksticky, sebslom, Blender3D, re1monsen, LaVADraGoN, Arbuzz747, Alan Balodi, aksinia0987, Memorie, Yury Misiyuk, Jungle Jim, ambientCG</p>${h('Buildings')}<p>snrnsrk5, Fig Fogg, Charlie, Golden, Pinos, Gunnar Correa, Just8, Σάκης Ευαγγέλου, Anshul Sharma, jettrickdesign</p>${h('Weapons and supplies')}<p>DJMaesen, Mateusz Woliński, Milin Andrei, Leo_Newman, Firewarden, Alexandr Chub, Doctor_Fastoss87, Exactly, NotAnotherApocalypticCo.</p><p><small>${t('Models by these authors from Sketchfab: CC BY 4.0, changed for this game. Those by CDmir, Quaternius, Stuffin3D.com and Horrd: CC0.')}</small></p>${h('Recorded sounds and boss music')}<p>Juhani Junkala, rubberduck, serøutōnin--deprivəd, LeMudCrab, Clutvh, synth2, LilMati, DeltaCode, cejordi84, SamsterBirdies, unfa, qvantor, stoneyj, qubodup, hhoffren, joeffl, D.jones, dethrok, ivolipa, lazymonk, lupalenzuela, rohanpp786, soundrecorder7, gbayles (CC0)</p>${h('Leaves')}<p>ambientCG</p>${h('Maps of the cities')}<p>© OpenStreetMap contributors, Microsoft Building Footprints (ODbL), Natural Earth, Terrain Tiles</p>${h('Earth')}<p>NASA Earth Observatory, Solar System Scope (CC BY 4.0)</p>${h('Software and fonts')}<p>three.js, meshoptimizer, Blender, Barlow, Saira, Sofia Sans</p>${h('Made for')}<p>Ultimate AI Game Hackathon, Starfield Labs</p>${h('Special thanks')}<p>HelenyMaist<br><small>${t('Twitch streamer')}, twitch.tv/helenymaist</small></p>${h('The boat')}<p>${t('is called Forty Parcels')}</p></div>`;
+export const credits = () =>
+  `<div><h1>${t(GAME_TITLE)}</h1><h3>${t('The end')}</h3><p>${t('Danae and Nikos are on holiday.')}</p><p>${t('Delivered by')}</p><h3>${t('Danae and Nikos')}</h3><p>${t('and everyone at Pelekanos Express')}</p>${h('A game by')}<p>${STUDIO}</p>${h('Code, design, story, 3D scripts and score')}<p>${t('Claude Code, directed by {studio}', {studio: STUDIO})}</p>${h('The story is inspired by')}${roots()
+    .map(([game, what]) => `<p>${game}<br><small>${what}</small></p>`)
+    .join(
+      '',
+    )}${h('Voices')}<p>Kokoro-82M, VoxCPM2</p>${h('People')}<p>Microsoft Rocketbox</p>${h('Aliens and action clips')}<p>HighPolyDensity, SamThePie, MSGDI, Javier Martín Hidalgo, Jungle Jim, CDmir, Quaternius</p>${h('Vehicles')}<p>Comrade1280, Daniel Zhabotinsky, Yi Tsung Lee, Tomaso, Stuffin3D.com, AlexanderRuz, GAMICO, ugarychev, dannzjs, amaraklov</p>${h('Animals')}<p>Animal Animator (animalanimator.com), Direct Dimensions, absol, Major</p>${h('Trees and streets')}<p>massive-graphisme, evolveduk, gelmi.com.br, rhcreations, ElectroNick, henry-212, LOLIPOP, JonhGillessen, vmatthew, KMB3D, Horrd, PT34, kruchu, vijoyanto, Vagabondare, Harold.Llanos, Zint4r1</p>${h('Ships and machines of the aliens')}<p>Michael Wright, ricksticky, sebslom, Blender3D, re1monsen, LaVADraGoN, Arbuzz747, Alan Balodi, aksinia0987, Memorie, Yury Misiyuk, Jungle Jim, ambientCG</p>${h('Buildings')}<p>snrnsrk5, Fig Fogg, Charlie, Golden, Pinos, Gunnar Correa, Just8, Σάκης Ευαγγέλου, Anshul Sharma, jettrickdesign</p>${h('Weapons and supplies')}<p>DJMaesen, Mateusz Woliński, Milin Andrei, Leo_Newman, Firewarden, Alexandr Chub, Doctor_Fastoss87, Exactly, NotAnotherApocalypticCo.</p><p><small>${t('Models by these authors from Sketchfab: CC BY 4.0, changed for this game. Those by CDmir, Quaternius, Stuffin3D.com and Horrd: CC0.')}</small></p>${h('Recorded sounds and boss music')}<p>Juhani Junkala, rubberduck, serøutōnin--deprivəd, LeMudCrab, Clutvh, synth2, LilMati, DeltaCode, cejordi84, SamsterBirdies, unfa, qvantor, stoneyj, qubodup, hhoffren, joeffl, D.jones, dethrok, ivolipa, lazymonk, lupalenzuela, rohanpp786, soundrecorder7, gbayles (CC0)</p>${h('Leaves')}<p>ambientCG</p>${h('Maps of the cities')}<p>© OpenStreetMap contributors, Microsoft Building Footprints (ODbL), Natural Earth, Terrain Tiles</p>${h('Earth')}<p>NASA Earth Observatory, Solar System Scope (CC BY 4.0)</p>${h('Software and fonts')}<p>three.js, meshoptimizer, Blender, Barlow, Saira, Sofia Sans</p>${h('Made for')}<p>Ultimate AI Game Hackathon, Starfield Labs</p>${h('Special thanks')}<p>HelenyMaist<br><small>${t('Twitch streamer')}, twitch.tv/helenymaist</small></p>${h('The boat')}<p>${t('is called Forty Parcels')}</p></div>`;

@@ -11,7 +11,7 @@ SOUNDS = {
     "shotgun": (1.2, 0.46, ("sg_single_near_04.wav", 1)), "shotgun2": (0.7, 0.46, ("sg_single_near_06.wav", 1)),
     "explosion": (3.2, 0.5, ("fx_exp_single_near_01.wav", 1), ("own_explosion.mp3", 0.6)), "explosion2": (2.2, 0.5, ("fx_exp_single_near_04.wav", 1), ("own_explosion.mp3", 0.7)), "explosion3": (2.2, 0.5, ("fx_exp_single_near_03.wav", 1), ("own_explosion.mp3", 0.7)),
     "crash": (0.85, 0.4, ("metal_08.ogg", 1), ("own_crash.mp3", 0.7)), "crash2": (1, 0.4, ("metal_07.ogg", 1), ("glass_05.ogg", 0.5), ("own_crash.mp3", 0.7)),
-    "ignition": (4.4, 0.16, ("842194__joeffl__van-engine-start-then-idle.wav", 1)), "elephant": (1.1, 0.4, ("527845__djones__elephant-trumpets-growls.flac", 1)),
+    "elephant": (1.1, 0.4, ("527845__djones__elephant-trumpets-growls.flac", 1)),
     "door": (0.5, 0.24, ("door_close_04.ogg", 1)),
 }
 # Loops: name: (recording, where to start, length that src/config/sounds.json repeats, channels). The end melts into the beginning, and a little of the loop is added on both sides for the silence that MP3 puts there
@@ -22,6 +22,8 @@ BEDS = {
 }
 # Fly-bys swell and fade by themselves: name: (recording, start, length)
 PASSES = {"flyby": ("189446__qubodup__jet-plane-flyby.flac", 0, 17), "flyby2": ("395419__hhoffren__mcdonnell-douglas-fa-18-hornet-air-show-kuopio-finland.wav", 283, 14)}
+# The van's starter and the moment it catches: seconds after the key is heard, length, and how much louder the starter gets than in the recording, where it is lost under the engine. VAN_START in src/entities/vehicles.ts is this length
+START = ("842194__joeffl__van-engine-start-then-idle.wav", 0.95, 2.0, 5)
 def cut(f, start, secs, ch): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(secs), "-i", f"{SRC}/{f}", "-af", "highpass=f=35", "-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).astype(float).reshape(-1, ch)
 def even(x, want): return limit(x * want / np.sqrt(np.mean(x ** 2)))
 def load(f):
@@ -39,6 +41,7 @@ for name, (secs, want, *layers) in SOUNDS.items():
     gain = want / loud(mix)
     for _ in range(12): gain *= min(1.4, want / loud(limit(mix * gain)))
     write(limit(mix * min(gain, 6 * want / loud(mix))), f"{OUT}/sfx/{name}.mp3", "96k")
+f, start, secs, lift = START; x = load(f)[int(start * SR):][:int(secs * SR)]; e = np.convolve(np.abs(x), np.ones(2205) / 2205, "same"); on = int(np.argmax(e > e.max() * 0.4)); k = np.ones(len(x)); k[:on] = lift; k = np.convolve(np.pad(k, 1000, mode="edge"), np.ones(2001) / 2001, "valid"); x = x * k; x[:900] *= np.linspace(0, 1, 900); m = int(0.35 * SR); x[-m:] *= np.linspace(1, 0.25, m); x[-400:] *= np.linspace(1, 0, 400); print("ignition catches after", round(on / SR, 2)); write(even(x, 0.17), f"{OUT}/sfx/ignition.mp3", "96k")
 for name, (f, start, secs, ch) in BEDS.items():
     n, m, pad = int(secs * SR), int(min(1.5, secs / 8) * SR), int(0.1 * SR); x = cut(f, start, secs + m / SR + 0.05, ch)[:n + m]; assert len(x) == n + m, name; k = np.linspace(0, np.pi / 2, m)[:, None]
     x[:m] = x[:m] * np.sin(k) + x[n:] * np.cos(k); x = even(x[:n], 0.12); write(np.concatenate([x[-pad:], x, x[:pad]]), f"{OUT}/sfx/{name}.mp3", "96k", ch)

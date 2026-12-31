@@ -1,30 +1,30 @@
-import { Source } from './enums.ts';
-import type { Vector3 } from 'three';
+import {Source} from './enums.ts';
+import type {Vector3} from 'three';
 
 /** Every cross-system message in the game. Systems never call each other for side effects like score or banter; they emit. */
 export interface GameEvents {
-  alienKilled: { kind: string; pos: Vector3; by: Source };
-  objectDestroyed: { id: string; pos: Vector3 };
-  playerHurt: { amount: number };
-  playerDowned: { byAlien: boolean };
+  alienKilled: {kind: string; pos: Vector3; by: Source};
+  objectDestroyed: {id: string; pos: Vector3};
+  playerHurt: {amount: number};
+  playerDowned: {byAlien: boolean};
   partnerDowned: null;
   partnerRevived: null;
   playerRevived: null;
-  vehicleEntered: { kind: string };
+  vehicleEntered: {kind: string};
   vehicleExited: null;
-  vehicleCrash: { impact: number };
-  vehicleAirtime: { seconds: number };
-  pedHit: { pos: Vector3 };
-  shotFired: { pos: Vector3; loud: number; by: Source };
-  explosion: { pos: Vector3; radius: number };
-  delivery: { tip: number };
-  pickup: { kind: string };
-  missionStart: { id: string };
-  missionDone: { id: string };
+  vehicleCrash: {impact: number};
+  vehicleAirtime: {seconds: number};
+  pedHit: {pos: Vector3};
+  shotFired: {pos: Vector3; loud: number; by: Source};
+  explosion: {pos: Vector3; radius: number};
+  delivery: {tip: number};
+  pickup: {kind: string};
+  missionStart: {id: string};
+  missionDone: {id: string};
   checkpoint: null;
   heroSwapped: null;
   overdrive: null;
-  toast: { text: string; tone?: 'good' | 'bad' | 'info' };
+  toast: {text: string; tone?: 'good' | 'bad' | 'info'};
 }
 type Handler<T> = (payload: T) => void;
 
@@ -36,6 +36,7 @@ export class EventBus {
     this.map.set(key, list);
   }
   emit<K extends keyof GameEvents>(key: K, payload: GameEvents[K]): void {
-    for (const fn of this.map.get(key) ?? []) (fn as Handler<GameEvents[K]>)(payload);
+    for (const fn of this.map.get(key) ?? [])
+      (fn as Handler<GameEvents[K]>)(payload);
   }
 }

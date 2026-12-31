@@ -4,9 +4,11 @@ The plan for the full game. The island, Athens, Thessaloniki, Serres, Xanthi, Is
 
 It is one game with one story and one saved game. New places continue it.
 
-**The route:** Greece (the Island → Athens → Thessaloniki → Serres → Xanthi) → Asia (Istanbul → Moscow → Tbilisi → Dubai → Mumbai → Shanghai → Tokyo) → Australia (Sydney) → Antarctica → America (Rio de Janeiro → San Francisco → New York) → Europe (London → Paris) → Africa (Cape Town → Nairobi → Cairo) → Athens again → space → the aliens' world → home.
+**The route:** Greece (the Island → Athens → Thessaloniki → Serres → Xanthi) → Asia (Istanbul → Moscow → Tbilisi → Dubai → Mumbai → Shanghai → Tokyo) → Australia (Sydney) → Antarctica → America (Rio de Janeiro → San Francisco → New York) → Europe (London → Paris) → Africa (Cape Town → Nairobi → Cairo) → Athens again → space → the aliens' world → home. Once the way from Cairo to Athens is open it stays open in both directions, so the route on Earth is a ring.
 
 **The goal:** take the cities back and connect them again. Every free city joins one network on the map of the world, can be reached again from there at any time, and gives the couple something that helps in the next ones.
+
+**The two armies:** the couple earn their ranks in the Hellenic Army up to Xanthi, which makes them generals. Then the UN envoy, last seen on the island, recruits them for the army of the whole world, where everybody starts as a private. Other soldiers of that army free seventeen cities the couple never see: Rome, Berlin, Stockholm, Madrid, Delhi, Seoul, Manila, Jakarta, Lima, Buenos Aires, Mexico City, Toronto, Casablanca, Lagos, Kinshasa, Bangkok and Los Angeles, one during each region from Istanbul to Cairo.
 
 **The languages:** at the end of Xanthi, the last city in Greece, the couple are given a translator: Iordanis's two hearing aids, with a splinter of the ship that drank the voices of the whole world. That is why everybody abroad speaks their language. It hears, but it cannot read, so it is no help in Tbilisi.
 
@@ -103,6 +105,5 @@ Big cities have six missions, small ones three, Antarctica one long one. The las
 
 ## What is still open
 
-- **Ranks.** Whoever plays from the start is a Colonel, the top rank, by the time they reach Athens. A story this long needs more ranks or slower ones.
 - **Boss variety.** The inside of the big mothership and its core are the same in every city.
 - **The partner's driving.** Light bumps in traffic, most of them in Sydney.

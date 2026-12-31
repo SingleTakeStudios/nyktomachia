@@ -1,19 +1,58 @@
 {
-  "names": [
-    "Private",
-    "Lance Corporal",
-    "Corporal",
-    "Sergeant",
-    "Staff Sergeant",
-    "Master Sergeant",
-    "Warrant Officer",
-    "Second Lieutenant",
-    "First Lieutenant",
-    "Captain",
-    "Major",
-    "Colonel"
-  ],
-  "perLevel": { "health": 5, "damage": 0.03 },
-  "firstStep": 150,
-  "nextStep": 110
+  "greece": {
+    "name": "Hellenic Army",
+    "firstStep": 150,
+    "nextStep": 369,
+    "perLevel": { "health": 4, "damage": 0.02 },
+    "ranks": [
+      ["Private", "b1"],
+      ["Lance Corporal", "c1"],
+      ["Corporal", "c2"],
+      ["Sergeant", "c3"],
+      ["Staff Sergeant", "c3 a1"],
+      ["Master Sergeant", "c3 a2"],
+      ["Warrant Officer", "s1 b1"],
+      ["Second Lieutenant", "s1"],
+      ["First Lieutenant", "s2"],
+      ["Captain", "s3"],
+      ["Major", "s1 b2"],
+      ["Lieutenant Colonel", "s2 b2"],
+      ["Colonel", "s3 b2"],
+      ["Brigadier", "s1 x1"],
+      ["Major General", "s2 x1"],
+      ["Lieutenant General", "s3 x1"],
+      ["General", "s4 x1"]
+    ]
+  },
+  "world": {
+    "name": "UN Army",
+    "firstStep": 1500,
+    "nextStep": 1112,
+    "perLevel": { "health": 2, "damage": 0.01 },
+    "ranks": [
+      ["Private", "b1"],
+      ["Private First Class", "c1"],
+      ["Lance Corporal", "c1 b1"],
+      ["Corporal", "c2"],
+      ["Sergeant", "c3"],
+      ["Staff Sergeant", "c3 a1"],
+      ["Sergeant First Class", "c3 a2"],
+      ["Master Sergeant", "c3 a3"],
+      ["Sergeant Major", "c3 a3 b1"],
+      ["Warrant Officer", "b2"],
+      ["Chief Warrant Officer", "b3"],
+      ["Officer Cadet", "s1 b1"],
+      ["Second Lieutenant", "s1"],
+      ["First Lieutenant", "s2"],
+      ["Captain", "s3"],
+      ["Major", "s1 b2"],
+      ["Lieutenant Colonel", "s2 b2"],
+      ["Colonel", "s3 b2"],
+      ["Brigadier General", "s1 x1"],
+      ["Major General", "s2 x1"],
+      ["Lieutenant General", "s3 x1"],
+      ["General", "s4 x1"],
+      ["Force Commander", "s4 x1 b1"]
+    ]
+  }
 }
